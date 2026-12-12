@@ -28,7 +28,11 @@ Reports in this repo are produced from findings of [Atari](https://github.com/R0
 
 ## How it works
 
-`publisher/publish.py` reads a checkout of the Atari repo (`campaigns/findings`, `campaigns/archive`, `campaigns/stix`, `campaigns/exports`, `campaigns/feeds/rules.json` and `campaigns/review.yml`) and writes `reports/`, `index.json` and the table in `README.md`. The workflow runs it hourly. Atari is a public repo, so it needs no token.
+`publisher/publish.py` reads a checkout of the Atari repo (`campaigns/findings`, `campaigns/archive`, `campaigns/stix`, `campaigns/exports`, `campaigns/feeds/rules.json` and `campaigns/review.yml`) and writes `reports/`, `index.json` and the table in `README.md`. The workflow runs it hourly.
+
+Atari is a private repo, so the workflow reads it with the `ATARI_READ_TOKEN` secret of this repo. To create it: GitHub, Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token. Repository access: Only select repositories, `R0N1N9/atari`. Permissions: Repository permissions, Contents, Read-only (Metadata is added automatically). Then in this repo: Settings, Secrets and variables, Actions, New repository secret, name `ATARI_READ_TOKEN`. Fine-grained tokens expire, at most a year out; when the workflow starts failing at its second checkout step, generate a new one and replace the secret.
+
+Only what the publisher writes into `reports/` leaves Atari: confirmed findings, their indicators, rules and your note. Nothing else from the private repo is copied here. The "Produced from Atari finding" link in each report points into the private repo and opens only for you.
 
 Confidence words map from Atari's confidence score: high is 70 and above, moderate is 40 to 69, low is below 40.
 
