@@ -38,7 +38,7 @@ jobs:
           rm -rf .atari
           git config user.name "atari-bot[bot]"
           git config user.email "atari-bot[bot]@users.noreply.github.com"
-          git add README.md index.json reports/
+          git add -A README.md index.json $(test -d reports && echo reports)
           if git diff --cached --quiet; then
             echo "Nothing to publish."
           else
