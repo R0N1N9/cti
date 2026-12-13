@@ -24,6 +24,8 @@ Only findings with `verdict: confirmed` are published. A confirmed finding can b
 held back with `publish: false`. A published report is never deleted: if the
 finding is later dismissed, or `publish: false` is set after it went out, it is kept
 and marked withdrawn, and if Atari archives it the last version stays as it is.
+A finding marked anything other than TLP:CLEAR (`tlp` in review.yml) is treated the same
+way as `publish: false`, and `confidence` there replaces the automated score in the report.
 A report or post edited by hand in this repository is not overwritten, and `order`
 in review.yml places a report in the public list (1 is the top).
 
@@ -89,11 +91,17 @@ def load_reviews(path: Path) -> Dict[str, Dict[str, Any]]:
     for fid, row in data.items():
         if not isinstance(row, dict):
             continue
+        # Only TLP:CLEAR is ever published. Any other marking counts as "do not publish", which
+        # also withdraws a report that is already public.
+        tlp = str(row.get("tlp") or "CLEAR").strip().upper()
         out[str(fid)] = {
             "verdict": str(row.get("verdict") or "").strip().lower(),
+            "tlp": tlp,
+            # The analyst's own confidence, 0 to 100, replaces the automated score in what is published.
+            "confidence": row["confidence"] if type(row.get("confidence")) is int and 0 <= row["confidence"] <= 100 else None,
             "note": str(row.get("note") or "").strip(),
             "by": str(row.get("by") or "").strip(),
-            "publish": row.get("publish", True) is not False,
+            "publish": row.get("publish", True) is not False and tlp == "CLEAR",
             "blog": row.get("blog") is True,
             # Where the analyst placed the report in the public list: 1 is the top.
             "order": row["order"] if type(row.get("order")) is int and row["order"] > 0 else None,
@@ -428,6 +436,9 @@ def render(f: Dict[str, Any], review: Dict[str, Any], entry: Dict[str, Any],
     L += ["## Key judgments", ""] + [f"- {k}" for k in key_judgments(f)] + [""]
 
     L += ["## Details", ""]
+    if f.get("automated_confidence") is not None:
+        L.append(f"- **Confidence:** {conf}, as assessed by the analyst ({f['confidence']}/100). "
+                 f"The automated score was {f['automated_confidence']}/100.")
     L.append(f"- **First evidence:** {day(f.get('first_seen'))} · **Last evidence:** {day(f.get('last_seen'))}")
     a = f.get("attributes", {})
     if f.get("kind") == "actor":
@@ -710,6 +721,8 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
         f = load_finding(atari, fid)
         if f is not None:
             f = {**f, "title": clean_title(f.get("title", fid))}
+            if review.get("confidence") is not None:
+                f = {**f, "confidence": review["confidence"], "automated_confidence": f.get("confidence")}
         if f is None:
             if entry:
                 stats["unchanged"] += 1
@@ -740,7 +753,7 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
         csv_src = atari / "campaigns" / "exports" / f"{fid}.csv"
         exports = csv_src.read_text(encoding="utf-8") if csv_src.is_file() else ""
         yara_rules = shareable_yara(fid, rules.get(fid, []), ready)
-        fingerprint = hashlib.sha256("|".join([f.get("content_hash", ""), status, review.get("note", ""),
+        fingerprint = hashlib.sha256("|".join([f.get("content_hash", ""), status, str(review.get("confidence")), review.get("note", ""),
                                                review.get("by", ""), "blog" if review.get("blog") else "", exports, PACKAGE_VERSION, site_url, repo, branch,
                                                json.dumps(yara_rules, sort_keys=True),
                                                ]).encode()).hexdigest()[:16]
