@@ -1,5 +1,34 @@
 {
-  "generated_at": null,
-  "reports": {},
+  "bundle": "stix/all.stix.json",
+  "generated_at": "2026-12-13T18:54:16Z",
+  "reports": {
+    "at-mal-2db73e90cf": {
+      "blog": false,
+      "confidence": "high",
+      "files": {
+        "iocs_csv": "reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.iocs.csv",
+        "iocs_json": "reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.iocs.json",
+        "stix": "reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.stix.json",
+        "yara": "reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.yar"
+      },
+      "fingerprint": "61497a623bb84497",
+      "handle": "AT-M-2DB73",
+      "id": "CTI-2026-0001",
+      "indicator_count": 3,
+      "path": "reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.md",
+      "published": "2026-12-13",
+      "status": "active",
+      "stix": "reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.stix.json",
+      "summary": "3 malware samples linked because 3 of them are near-identical files. No tracked publication covers them and no family name is attached.",
+      "tags": [
+        "malware"
+      ],
+      "title": "Unattributed malware sample cluster of near-identical files (3 msi samples)",
+      "tweet": "CTI-2026-0001: Unattributed malware sample cluster of near-identical files (3 msi samples)\n\nHigh confidence. 3 IOCs. No public reporting found.\nSTIX 2.1 + IOCs + YARA: https://roninsec.org/cti/?r=CTI-2026-0001\n#CTI #threatintel #malware #YARA",
+      "type": "Malware",
+      "updated": "2026-12-13",
+      "url": "https://roninsec.org/cti/?r=CTI-2026-0001"
+    }
+  },
   "schema_version": 1
 }

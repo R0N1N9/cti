@@ -1,0 +1,87 @@
+{
+ "type": "bundle",
+ "id": "bundle--58a13fdb-4c1e-5234-af9f-bdfd5ba578bf",
+ "objects": [
+  {
+   "confidence": 85,
+   "context": "suspicious-activity",
+   "created": "2026-12-12T03:45:17.000Z",
+   "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
+   "description": "3 malware samples linked because 3 of them are near-identical files. No tracked publication covers them and no family name is attached. Novelty 85/100 (UNREPORTED); confidence 85/100.",
+   "id": "grouping--ca778b9a-faa1-5b23-bc89-5dcf51367cb5",
+   "modified": "2026-12-12T03:45:17.000Z",
+   "name": "AT-M-2DB73: Unattributed malware sample cluster of near-identical files (3 msi samples)",
+   "object_refs": [
+    "indicator--38768ae8-0361-5487-9343-65b5b4eaf2e2",
+    "indicator--da65f0fe-544f-5976-8672-6c10634c6591",
+    "indicator--459bd9f5-e282-525b-91bc-4920570b6d4d"
+   ],
+   "spec_version": "2.1",
+   "type": "grouping"
+  },
+  {
+   "created": "2026-01-01T00:00:00.000Z",
+   "description": "Automated detection of unreported threat activity from public telemetry.",
+   "id": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
+   "identity_class": "system",
+   "modified": "2026-01-01T00:00:00.000Z",
+   "name": "Atari",
+   "spec_version": "2.1",
+   "type": "identity"
+  },
+  {
+   "confidence": 85,
+   "created": "2026-12-08T21:59:09.000Z",
+   "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
+   "description": "Sources: abuse.ch. Feed payload SHA-256: e4f4be4c22681f3ab768cd6560938b1ceed1718bd43a2d5d397cd75d5ad63469",
+   "id": "indicator--38768ae8-0361-5487-9343-65b5b4eaf2e2",
+   "indicator_types": [
+    "anomalous-activity"
+   ],
+   "modified": "2026-12-08T21:59:09.000Z",
+   "name": "sha256: 09e4d4036597d7ee92289645814424b01a0098270c0e39dd1f95f1c8675b8759",
+   "pattern": "[file:hashes.'SHA-256' = '09e4d4036597d7ee92289645814424b01a0098270c0e39dd1f95f1c8675b8759']",
+   "pattern_type": "stix",
+   "pattern_version": "2.1",
+   "spec_version": "2.1",
+   "type": "indicator",
+   "valid_from": "2026-12-08T21:59:09Z"
+  },
+  {
+   "confidence": 85,
+   "created": "2026-12-08T10:39:06.000Z",
+   "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
+   "description": "Sources: abuse.ch. Feed payload SHA-256: e4f4be4c22681f3ab768cd6560938b1ceed1718bd43a2d5d397cd75d5ad63469",
+   "id": "indicator--459bd9f5-e282-525b-91bc-4920570b6d4d",
+   "indicator_types": [
+    "anomalous-activity"
+   ],
+   "modified": "2026-12-08T10:39:06.000Z",
+   "name": "sha256: 700ea5fe60889281272c453cf14323b16016215653f51292d6d08cb52acd7912",
+   "pattern": "[file:hashes.'SHA-256' = '700ea5fe60889281272c453cf14323b16016215653f51292d6d08cb52acd7912']",
+   "pattern_type": "stix",
+   "pattern_version": "2.1",
+   "spec_version": "2.1",
+   "type": "indicator",
+   "valid_from": "2026-12-08T10:39:06Z"
+  },
+  {
+   "confidence": 85,
+   "created": "2026-12-07T22:27:39.000Z",
+   "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
+   "description": "Sources: abuse.ch, tweetfeed. Feed payload SHA-256: be1d6cc8632d441eedfe78e5277536e46c0cc204a8c4bba534951557216d11c3",
+   "id": "indicator--da65f0fe-544f-5976-8672-6c10634c6591",
+   "indicator_types": [
+    "anomalous-activity"
+   ],
+   "modified": "2026-12-07T22:29:13.000Z",
+   "name": "sha256: 2c1f70062b799d7ff682d896724cc5f71dbe8ed1a5e83162862df0ce5cabdff5",
+   "pattern": "[file:hashes.'SHA-256' = '2c1f70062b799d7ff682d896724cc5f71dbe8ed1a5e83162862df0ce5cabdff5']",
+   "pattern_type": "stix",
+   "pattern_version": "2.1",
+   "spec_version": "2.1",
+   "type": "indicator",
+   "valid_from": "2026-12-07T22:27:39Z"
+  }
+ ]
+}

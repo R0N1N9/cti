@@ -19,5 +19,7 @@ How reports get here is described in [docs/publishing.md](docs/publishing.md).
 ## Reports
 
 <!-- INDEX:START -->
-No reports published yet.
+| ID | Title | Type | Confidence | Status | Updated |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [CTI-2026-0001](reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.md) | Unattributed malware sample cluster of near-identical files (3 msi samples) | Malware | high | active | 2026-12-13 |
 <!-- INDEX:END -->
