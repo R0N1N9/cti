@@ -561,3 +561,77 @@ def test_a_card_with_anything_identifying_holds_the_report(tmp_path):
         out = root / "cti"
         out.mkdir()
         assert publish.publish(atari, out, NOW)["held"] == 1, row
+
+
+def _screen(lines):
+    """A dark tool screen with these lines of text, as PNG bytes."""
+    import io as _io
+
+    from PIL import Image, ImageDraw
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    import evidence as ev
+
+    img = Image.new("RGB", (900, 60 + 50 * len(lines)), (13, 17, 23))
+    d = ImageDraw.Draw(img)
+    for n, line in enumerate(lines):
+        d.text((30, 30 + 50 * n), line, font=ev._font(28), fill=(230, 237, 243))
+    buf = _io.BytesIO()
+    img.save(buf, format="PNG", pnginfo=None)
+    return buf.getvalue()
+
+
+def with_shot(atari, lines, hidden=False):
+    rel = "evidence/shots/shikoro.rj-0123456789.1.png"
+    (atari / "campaigns" / "evidence" / "shots").mkdir(parents=True, exist_ok=True)
+    (atari / "campaigns" / rel).write_bytes(_screen(lines))
+    return {"key": "shot-shikoro-1", "kind": "shot", "title": "Extracted configuration", "day": "2026-12-14", "hidden": hidden,
+            "file": rel, "width": 900, "height": 60 + 50 * len(lines), "rows": [], "alt": "x",
+            "boxes": [{"n": 1, "x": 20, "y": 20, "w": 400, "h": 46}], "captions": [{"n": 1, "text": "Server address in the configuration"}]}
+
+
+def test_screenshots_are_read_back_and_only_the_reports_indicators_may_show(tmp_path):
+    import shutil
+
+    import pytest
+    if not shutil.which("tesseract"):
+        pytest.skip("Tesseract is not installed")
+    from PIL import Image
+
+    atari = make_atari(tmp_path, [finding("at-a")], "at-a: {verdict: confirmed}\n")
+    with_trails(atari, {"at-a": TRAIL})
+    with_cards(atari, {"at-a": [CARDS[0], with_shot(atari, ["Family Lumma", "C2 evil.example port 443", "Mutex Global AT-1234"])]})
+    out = tmp_path / "cti"
+    out.mkdir()
+    assert publish.publish(atari, out, NOW)["published"] == 1
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    files = [p["file"] for p in entry["evidence"]]
+    assert files[1].endswith(".evidence/shot-shikoro-1.png")
+    shot = Image.open(out / files[1])
+    assert shot.size == (900, 210) and not getattr(shot, "text", {})
+    assert shot.getpixel((21, 40)) == (63, 210, 139)  # the box is drawn in
+    assert "1. Server address in the configuration" in (out / entry["path"]).read_text()
+
+    for lines, why in ((["C2 other-host.example port 443"], "other-host.example"), (["Contact seller@example.org"], "an email address"),
+                       (["Callback 203.0.113.50"], "203.0.113.50"), (["Admin panel at 192.168.1.20"], "private")):
+        root = tmp_path / why.replace(" ", "")[:12]
+        root.mkdir()
+        atari = make_atari(root, [finding("at-a")], "at-a: {verdict: confirmed}\n")
+        with_trails(atari, {"at-a": TRAIL})
+        with_cards(atari, {"at-a": [with_shot(atari, lines)]})
+        out = root / "cti"
+        out.mkdir()
+        assert publish.publish(atari, out, NOW)["held"] == 1, lines
+        # Leaving the screenshot out releases the report.
+        with_cards(atari, {"at-a": [with_shot(atari, lines, hidden=True)]})
+        assert publish.publish(atari, out, LATER)["published"] == 1, lines
+
+
+def test_screenshots_are_held_when_they_cannot_be_read(tmp_path):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    import evidence as ev
+
+    atari = make_atari(tmp_path, [finding("at-a")], "at-a: {verdict: confirmed}\n")
+    shots, problems = ev.public_shots([with_shot(atari, ["Family Lumma"])], atari, [], reader=lambda png: None)
+    assert shots == [] and "could not be read back" in problems[0]
+    bad = dict(with_shot(atari, ["x"]), file="../../etc/passwd")
+    assert "malformed" in ev.public_shots([bad], atari, [], reader=lambda png: "")[1][0]
