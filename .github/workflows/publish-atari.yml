@@ -39,13 +39,17 @@ jobs:
           python-version: "3.12"
       - run: pip install pyyaml
       - name: Render reports
-        run: python publisher/publish.py --atari .atari --out .
+        # CTI_SITE_URL (repository variable, optional): where the website shows reports, such as
+        # https://roninsec.org/cti. Links in the feed and the X post then point there, not at GitHub.
+        env:
+          CTI_SITE_URL: ${{ vars.CTI_SITE_URL }}
+        run: python publisher/publish.py --atari .atari --out . --site-url "$CTI_SITE_URL" --repo "$GITHUB_REPOSITORY"
       - name: Commit
         run: |
           rm -rf .atari
           git config user.name "atari-bot[bot]"
           git config user.email "atari-bot[bot]@users.noreply.github.com"
-          git add -A README.md index.json $(test -d reports && echo reports)
+          git add -A README.md index.json feed.json $(test -d reports && echo reports)
           if git diff --cached --quiet; then
             echo "Nothing to publish."
           else

@@ -113,3 +113,49 @@ def test_malformed_review_publishes_nothing(tmp_path):
     out = tmp_path / "cti"
     out.mkdir()
     assert publish.publish(atari, out, NOW)["published"] == 0
+
+
+def test_package_has_iocs_yara_feed_and_tweet(tmp_path):
+    f = finding("at-a", kind="malware", title="Acme loader at evil.example")
+    atari = make_atari(tmp_path, [f], "at-a: {verdict: confirmed}\n")
+    exp = atari / "campaigns" / "exports"
+    (exp / "at-a.yar").write_text("rule Atari_hashes { condition: true }\n")
+    (exp / "at-a.csv").write_text("type,indicator_defanged\ndomain,evil[.]example\n")
+    (atari / "campaigns" / "feeds" / "rules.json").write_text(json.dumps([
+        {"finding_id": "at-a", "fmt": "yara", "body": "rule Atari_hashes { condition: true }"},
+        {"finding_id": "at-a", "fmt": "yara", "basis": "custom", "body": "rule Analyst_rule { condition: false }"},
+        {"finding_id": "at-a", "fmt": "yara", "withheld": "too broad", "body": "rule Held_back { condition: true }"},
+    ]))
+    out = tmp_path / "cti"
+    out.mkdir()
+    publish.publish(atari, out, NOW, site_url="https://site.example/cti/")
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    base = entry["path"][:-3]
+    yar = (out / f"{base}.yar").read_text()
+    assert yar.count("rule Atari_hashes") == 1 and "Analyst_rule" in yar and "Held_back" not in yar
+    iocs = json.loads((out / f"{base}.iocs.json").read_text())["indicators"]
+    assert iocs[0]["value"] == "evil.example" and iocs[0]["defanged"] == "evil[.]example"
+    assert (out / f"{base}.iocs.csv").read_text().startswith("type,indicator_defanged")
+    feed = json.loads((out / "feed.json").read_text())["reports"][0]
+    assert feed["url"] == "https://site.example/cti/CTI-2026-0001/"
+    assert feed["files"]["yara"].startswith("https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/")
+    assert set(feed["files"]) == {"stix", "iocs_csv", "iocs_json", "yara"}
+    tweet = feed["tweet"]
+    assert publish.tweet_len(tweet) <= 280 and feed["url"] in tweet and "#YARA" in tweet
+    assert "evil.example" not in tweet and "evil[.]example" in tweet
+    md = (out / entry["path"]).read_text()
+    assert "```yara" in md and "Analyst_rule" in md and "url: https://site.example/cti/CTI-2026-0001/" in md
+
+    # Withdrawing removes the indicator and rule files and the post, and keeps the report.
+    (atari / "campaigns" / "review.yml").write_text("at-a: {verdict: dismissed, note: benign}\n")
+    publish.publish(atari, out, LATER, site_url="https://site.example/cti/")
+    assert not (out / f"{base}.yar").exists() and not (out / f"{base}.iocs.json").exists()
+    feed = json.loads((out / "feed.json").read_text())["reports"][0]
+    assert feed["status"] == "withdrawn" and feed["tweet"] == "" and "yara" not in feed["files"]
+
+
+def test_tweet_fits_with_a_very_long_title(tmp_path):
+    f = finding("at-a", title="A very long title " * 30)
+    entry = {"id": "CTI-2026-0001", "confidence": "high", "url": "https://github.com/R0N1N9/cti/blob/main/" + "x" * 90}
+    tweet = publish.compose_tweet(f, entry, ["a.yar"])
+    assert publish.tweet_len(tweet) <= 280 and entry["url"] in tweet and tweet.startswith("CTI-2026-0001: A very")

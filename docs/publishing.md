@@ -18,17 +18,39 @@ Reports in this repo are produced from findings of [Atari](https://github.com/R0
 
 `watching` and `dismissed` findings are never published. To confirm a finding in Atari without publishing it, add `publish: false`.
 
+## What is published for each finding
+
+| File | Content |
+| :--- | :--- |
+| `CTI-<year>-<nnnn>-<slug>.md` | The finished (FINTEL) report. Its front matter carries the title, summary, tags, dates, confidence, the report's public address and direct links to the files below, so a website can render it as it is. YARA rules are also shown inside the report when they are short. |
+| `.stix.json` | STIX 2.1 bundle from Atari. |
+| `.iocs.csv`, `.iocs.json` | The indicators. The CSV is defanged; the JSON gives each one defanged and plain, with type, dates and sources. Absent when the finding has no indicators (a new extortion brand, for one). |
+| `.yar` | Atari's YARA rules for the finding plus any analyst rule tied to it in `campaigns/rules/custom`. Withheld rules are left out. Absent when there is none. |
+| `.sigma.yml`, `.suricata.rules` | Where Atari generated them. |
+
+`feed.json` at the root lists every report, newest first, with its summary, tags, absolute links to every file and a ready post for X (`tweet`). It is the one file a website needs to read.
+
+## On the website
+
+`feed.json` and the report files are served from `raw.githubusercontent.com`, which any page may fetch. A site can list `feed.json` and render each report's Markdown, at build time or in the browser.
+
+Once the site shows reports, set the repository variable `CTI_SITE_URL` here (Settings, Secrets and variables, Actions, Variables) to the page's address, such as `https://roninsec.org/cti`. From the next run, each report's `url` and the link in its X post read `<CTI_SITE_URL>/<CTI id>/`. Without the variable they point at the report on GitHub.
+
+## Posting to X
+
+Nothing is posted automatically. The publisher writes a post of at most 280 characters (as X counts them) for each active report: its ID and title, up to two defanged indicators, confidence, what the package holds, the link and hashtags. It is in `feed.json` and `index.json` as `tweet`, and Atari shows it on the finding's page with a Copy button.
+
 ## After publishing
 
 - **IDs and paths are permanent.** A report keeps its number and file name.
 - **Updates.** When Atari's finding changes (new indicators, new evidence) or you edit the note, the report is re-rendered and its `updated` date moves. The `published` date never changes.
-- **Withdrawal.** Changing the verdict to `dismissed` keeps the report but marks it `withdrawn` with your note, and removes its detection rules.
+- **Withdrawal.** Changing the verdict to `dismissed` keeps the report but marks it `withdrawn` with your note, and removes its detection rules, indicator files and X post.
 - **Archived findings.** When Atari archives a finding, the last version of the report stays as it is.
 - Do not edit reports by hand: the next update to the finding overwrites them. Put analysis in the `note` instead.
 
 ## How it works
 
-`publisher/publish.py` reads a checkout of the Atari repo (`campaigns/findings`, `campaigns/archive`, `campaigns/stix`, `campaigns/exports`, `campaigns/feeds/rules.json` and `campaigns/review.yml`) and writes `reports/`, `index.json` and the table in `README.md`. The workflow runs it hourly.
+`publisher/publish.py` reads a checkout of the Atari repo (`campaigns/findings`, `campaigns/archive`, `campaigns/stix`, `campaigns/exports`, `campaigns/feeds/rules.json` and `campaigns/review.yml`) and writes `reports/`, `index.json`, `feed.json` and the table in `README.md`. The workflow runs it hourly.
 
 Atari is a private repo, so the workflow reads it with the `ATARI_READ_TOKEN` secret of this repo. To create it: GitHub, Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token. Repository access: Only select repositories, `R0N1N9/atari`. Permissions: Repository permissions, Contents, Read-only (Metadata is added automatically). Then in this repo: Settings, Secrets and variables, Actions, New repository secret, name `ATARI_READ_TOKEN`. Fine-grained tokens expire, at most a year out; when the workflow starts failing at its second checkout step, generate a new one and replace the secret.
 
