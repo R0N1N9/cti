@@ -34,7 +34,7 @@ Reports in this repo are produced from findings of [Atari](https://github.com/R0
 
 `feed.json` and the report files are served from `raw.githubusercontent.com`, which any page may fetch. A site can list `feed.json` and render each report's Markdown, at build time or in the browser.
 
-Once the site shows reports, set the repository variable `CTI_SITE_URL` here (Settings, Secrets and variables, Actions, Variables) to the page's address, such as `https://roninsec.org/cti`. From the next run, each report's `url` and the link in its X post read `<CTI_SITE_URL>/<CTI id>/`. Without the variable they point at the report on GitHub.
+Once the site shows reports, set the repository variable `CTI_SITE_URL` here (Settings, Secrets and variables, Actions, Variables) to the page's address, such as `https://roninsec.org/cti`. From the next run, each report's `url` and the link in its X post read `<CTI_SITE_URL>/?r=<CTI id>`, which is how the page at roninsec.org/cti (`cti/index.html` in R0N1N9/roninsec) addresses one report. Without the variable they point at the report on GitHub.
 
 ## Posting to X
 

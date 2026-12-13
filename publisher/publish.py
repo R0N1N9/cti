@@ -556,7 +556,7 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
             files["stix"] = entry["stix"]
         order = ["stix", "iocs_csv", "iocs_json", "yara", "sigma", "suricata"]
         entry["files"] = {k: files[k] for k in order if k in files}
-        entry["url"] = f"{site_url}/{entry['id']}/" if site_url else blob_base + entry["path"]
+        entry["url"] = f"{site_url}/?r={entry['id']}" if site_url else blob_base + entry["path"]
         entry["summary"] = f.get("summary", "")
         entry["tags"] = sorted(set(f.get("categories", []) + f.get("labels", [])))[:12]
         entry["indicator_count"] = len(iocs)
@@ -579,7 +579,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--atari", required=True, type=Path, help="path to a checkout of R0N1N9/atari")
     ap.add_argument("--out", default=Path("."), type=Path, help="root of this repo")
     ap.add_argument("--site-url", default="", help="where the website shows reports, such as https://example.org/cti; "
-                    "report links then read <site-url>/<CTI id>/ instead of pointing at GitHub")
+                    "report links then read <site-url>/?r=<CTI id> instead of pointing at GitHub")
     ap.add_argument("--repo", default=CTI_REPO, help="owner/name of this repo, for absolute links")
     ap.add_argument("--branch", default="main")
     args = ap.parse_args(argv)

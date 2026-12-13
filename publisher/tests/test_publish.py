@@ -137,14 +137,14 @@ def test_package_has_iocs_yara_feed_and_tweet(tmp_path):
     assert iocs[0]["value"] == "evil.example" and iocs[0]["defanged"] == "evil[.]example"
     assert (out / f"{base}.iocs.csv").read_text().startswith("type,indicator_defanged")
     feed = json.loads((out / "feed.json").read_text())["reports"][0]
-    assert feed["url"] == "https://site.example/cti/CTI-2026-0001/"
+    assert feed["url"] == "https://site.example/cti/?r=CTI-2026-0001"
     assert feed["files"]["yara"].startswith("https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/")
     assert set(feed["files"]) == {"stix", "iocs_csv", "iocs_json", "yara"}
     tweet = feed["tweet"]
     assert publish.tweet_len(tweet) <= 280 and feed["url"] in tweet and "#YARA" in tweet
     assert "evil.example" not in tweet and "evil[.]example" in tweet
     md = (out / entry["path"]).read_text()
-    assert "```yara" in md and "Analyst_rule" in md and "url: https://site.example/cti/CTI-2026-0001/" in md
+    assert "```yara" in md and "Analyst_rule" in md and "url: https://site.example/cti/?r=CTI-2026-0001" in md
 
     # Withdrawing removes the indicator and rule files and the post, and keeps the report.
     (atari / "campaigns" / "review.yml").write_text("at-a: {verdict: dismissed, note: benign}\n")
