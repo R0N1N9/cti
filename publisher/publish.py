@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import uuid
 import json
 import re
 import sys
@@ -51,7 +52,12 @@ MAX_INDICATORS = 50
 RETIRED_RULE_FILES = ("sigma.yml", "suricata.rules")
 CTI_REPO = "R0N1N9/cti"
 # Bump to re-render every published report after a change to what the publisher writes.
-PACKAGE_VERSION = "3"
+PACKAGE_VERSION = "4"
+# Sources whose data is first-party (the honeynet, the sandbox) and must never be published; the same
+# names as Atari's backend/connectors/intake.py.
+PRIVATE_PROVIDERS = frozenset({"wana", "vivi"})
+PRIVATE_KEYS = frozenset({"honeynet", "sandbox"})
+BUNDLE_PATH = "stix/all.stix.json"
 TWEET_LIMIT = 280
 TWEET_URL_LEN = 23  # X counts every link as 23 characters
 
@@ -176,12 +182,16 @@ def load_ready_rules(atari: Path) -> Dict[str, Dict[str, Any]]:
         drafts = json.loads((feeds / "signature_drafts.json").read_text(encoding="utf-8"))
     except (OSError, ValueError, AttributeError):
         return {}
+    try:
+        tested = str(json.loads((feeds / "autonomy.json").read_text(encoding="utf-8")).get("generated_at") or "")[:10]
+    except (OSError, ValueError, AttributeError):
+        tested = ""
     by_id = {d.get("id"): d for d in drafts if isinstance(d, dict)}
     out: Dict[str, Dict[str, Any]] = {}
     for fid, r in ready.items() if isinstance(ready, dict) else []:
         d = by_id.get((r or {}).get("id"))
         if d and d.get("fmt") == "yara" and str((d.get("fp_risk") or {}).get("level")) == "low" and d.get("body"):
-            out[fid] = d
+            out[fid] = {**d, "tested_at": tested}
     return out
 
 
@@ -196,6 +206,28 @@ def ioc_only(body: str) -> bool:
     return not re.search(r"\$|\bthem\b", cond)
 
 
+def test_record(d: Dict[str, Any]) -> List[str]:
+    """What a generated rule was checked against before it was allowed out, in plain lines. Every
+    number comes from Atari's draft; nothing is claimed that was not measured there."""
+    cov = d.get("coverage") or {}
+    lines = []
+    when = f" on {d['tested_at']}" if d.get("tested_at") else ""
+    known = f" ({cov['total']} known)" if cov.get("total") else ""
+    lines.append(f"Tested{when}: matches {cov.get('matched', '?')} of {cov.get('parsed', '?')} parsed samples "
+                 f"of this finding{known} and no parsed sample of any unrelated finding.")
+    unique = sum(1 for x in d.get("strings") or [] if isinstance(x, dict) and x.get("tier") == "unique")
+    clean = re.search(r"([\d,]{4,}) (?:clean-software )?strings", " ".join((d.get("fp_risk") or {}).get("reasons") or []))
+    if unique:
+        lines.append(f"{unique} of its strings occur in no other finding"
+                     + (f" and are absent from {clean.group(1)} strings taken from clean software." if clean else "."))
+    tests = [t for t in d.get("tests") or [] if isinstance(t, dict)]
+    if tests:
+        must = sum(1 for t in tests if t.get("expect"))
+        lines.append(f"Unit tests: {must} case(s) that must match and {len(tests) - must} that must not; all pass.")
+    lines.append("False-positive risk rated low. These are automated checks on public data, not a guarantee.")
+    return lines
+
+
 def shareable_yara(fid: str, rules: List[Dict[str, Any]], ready: Dict[str, Dict[str, Any]]) -> List[Dict[str, str]]:
     """The YARA rules of a finding that may be published, each with why it qualifies."""
     out: List[Dict[str, str]] = []
@@ -204,7 +236,8 @@ def shareable_yara(fid: str, rules: List[Dict[str, Any]], ready: Dict[str, Dict[
         if (r.get("fmt") == "yara" and r.get("basis") == "custom" and body and not r.get("withheld")
                 and r.get("validated", True) is not False and not ioc_only(body)):
             out.append({"body": body, "title": r.get("title") or "Analyst rule",
-                        "why": "written and saved by the analyst for this finding"})
+                        "why": "written and saved by the analyst for this finding",
+                        "record": ["Written by the analyst for this finding. No automated test record."]})
     d = ready.get(fid)
     if d and not ioc_only(d["body"]):
         cov = d.get("coverage") or {}
@@ -213,14 +246,16 @@ def shareable_yara(fid: str, rules: List[Dict[str, Any]], ready: Dict[str, Dict[
         out.append({"body": body, "title": d.get("title") or "Generated rule",
                     "why": f"built on strings found in this finding's samples and in no unrelated finding or clean "
                            f"software; matches {cov.get('matched', '?')} of {cov.get('parsed', '?')} parsed samples "
-                           f"and none from unrelated findings"})
+                           f"and none from unrelated findings",
+                    "record": test_record(d)})
     return out
 
 
 def yara_file(rules: List[Dict[str, str]]) -> str:
     if not rules:
         return ""
-    bodies = "\n\n".join(r["body"] for r in rules)
+    bodies = "\n\n".join("\n".join(["// Test record"] + [f"//   {line}" for line in r.get("record", [])] + [r["body"]])
+                         for r in rules)
     imports = [f'import "{m}"' for m in ("pe", "elf", "hash", "math")
                if re.search(rf"\b{m}\.", bodies) and not re.search(rf'^\s*import\s+"{m}"', bodies, flags=re.M)]
     head = ["// Published by RoninSec from an analyst-confirmed finding. TLP:CLEAR.",
@@ -472,6 +507,120 @@ def render(f: Dict[str, Any], review: Dict[str, Any], entry: Dict[str, Any],
     return "\n".join(L)
 
 
+# --------------------------------------------------------------------------- release check
+
+def _has_private_key(node: Any) -> bool:
+    if isinstance(node, dict):
+        return any(str(k).lower() in PRIVATE_KEYS or str(k).lower().endswith(tuple("_" + p for p in PRIVATE_KEYS))
+                   or _has_private_key(v) for k, v in node.items())
+    if isinstance(node, list):
+        return any(_has_private_key(v) for v in node)
+    return False
+
+
+def release_problems(f: Dict[str, Any], iocs: List[Dict[str, Any]], stix_text: str) -> List[str]:
+    """Reasons this finding must not go public as it stands. Empty means it may.
+
+    - Every indicator of the finding must be in the listing: one that cannot be written out would
+      make the published list silently incomplete.
+    - Nothing first-party (honeynet, sandbox) may appear as an indicator's source or in the STIX bundle.
+    """
+    problems = []
+    total = len(f.get("indicators") or [])
+    if len(iocs) != total:
+        problems.append(f"{total - len(iocs)} of {total} indicator(s) have no publishable value, so the list would be incomplete")
+    leaked = sorted({s for r in iocs for s in r["sources"] if str(s).lower() in PRIVATE_PROVIDERS})
+    if leaked:
+        problems.append(f"indicator(s) name a private source ({', '.join(leaked)})")
+    if stix_text:
+        try:
+            if _has_private_key(json.loads(stix_text)):
+                problems.append("the STIX bundle carries honeynet or sandbox detail")
+        except ValueError:
+            problems.append("the STIX bundle is not valid JSON")
+    return problems
+
+
+def csv_rows(text: str) -> int:
+    return max(0, len([ln for ln in text.splitlines() if ln.strip()]) - 1)
+
+
+def write_bundle(out: Path, index: Dict[str, Any]) -> None:
+    """One STIX bundle holding every active report's objects, for anyone who imports the whole library."""
+    objects: Dict[str, Any] = {}
+    for e in index["reports"].values():
+        if e.get("status") != "active":
+            continue
+        try:
+            data = json.loads((out / e["stix"]).read_text(encoding="utf-8"))
+        except (OSError, ValueError, KeyError):
+            continue
+        for o in data.get("objects") or []:
+            if isinstance(o, dict) and o.get("id"):
+                objects.setdefault(o["id"], o)
+    dst = out / BUNDLE_PATH
+    if not objects:
+        if dst.exists():
+            dst.unlink()
+        index.pop("bundle", None)
+        return
+    ids = sorted(objects)
+    bundle = {"type": "bundle", "id": "bundle--" + str(uuid.uuid5(uuid.NAMESPACE_URL, "|".join(ids))),
+              "objects": [objects[i] for i in ids]}
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_text(json.dumps(bundle, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    index["bundle"] = BUNDLE_PATH
+
+
+# --------------------------------------------------------------------------- blog post
+
+WHY_IT_MATTERS = {
+    "malware": "A cluster of related samples usually means one builder or one operator. A signature built on what "
+               "the samples share keeps working when the file hashes change.",
+    "infrastructure": "Servers that are set up the same way are usually run by the same hands. Blocking the pattern, "
+                      "not just today's addresses, covers the ones that come online next.",
+    "exploitation": "Exploitation in the wild moves a vulnerability from the patch queue to the top of it, whether or "
+                    "not it has reached the official lists yet.",
+    "actor": "A new extortion operation tends to reuse tooling and infrastructure across its first victims, which is "
+             "when it is easiest to recognise.",
+}
+
+
+def render_post(f: Dict[str, Any], review: Dict[str, Any], entry: Dict[str, Any], iocs: List[Dict[str, Any]],
+                rules: List[Dict[str, Any]], raw_base: str) -> str:
+    """A blog post for the website, written from a fixed template and the case's own facts. No
+    generated prose: every sentence is either fixed text or a field of the finding."""
+    files = entry.get("files", {})
+    L = [f"# {defang_text(f['title'])}", "",
+         f"*{entry['published']} · RoninSec threat intelligence · {entry['type']} · {entry['confidence']} confidence*", "",
+         defang_text(f.get("summary", "")), "",
+         "## What we found", ""] + [f"- {defang_text(k)}" for k in key_judgments(f)] + [""]
+    if review.get("note"):
+        L += [f"> {defang_text(review['note'])}", ""]
+    L += ["## Why it matters", "", WHY_IT_MATTERS.get(f.get("kind", ""), WHY_IT_MATTERS["infrastructure"])]
+    state = REPORTING.get((f.get("novelty") or {}).get("reporting_state", ""), "")
+    if state:
+        L += ["", f"{state} when we confirmed it."]
+    L += ["", "## How to detect it", ""]
+    if iocs:
+        kinds: Dict[str, int] = {}
+        for r in iocs:
+            kinds[r["type"] or "other"] = kinds.get(r["type"] or "other", 0) + 1
+        L.append(f"- **Indicators:** {len(iocs)} in the full list ("
+                 + ", ".join(f"{n} {k}" for k, n in sorted(kinds.items(), key=lambda kv: -kv[1])) + ").")
+    for r in rules:
+        L.append(f"- **YARA:** {r['title']}. " + " ".join(r.get("record", [])))
+    if not rules:
+        L.append("- **YARA:** none published for this case. We only share a rule built on strings unique to the "
+                 "activity that passed its tests, and none met that bar.")
+    for t in f.get("mitre_techniques", []):
+        L.append(f"- **ATT&CK:** [{t}](https://attack.mitre.org/techniques/{t.replace('.', '/')}/)")
+    L += ["", "## Get the data", "", f"- [Full report]({entry['url']})"]
+    L += [f"- [{FILE_LABEL.get(k, k)}]({raw_base + p})" for k, p in files.items()]
+    L += ["", "Indicators are leads for investigation. Validate them in your own environment before blocking. TLP:CLEAR.", ""]
+    return "\n".join(L)
+
+
 # --------------------------------------------------------------------------- index
 
 def next_id(index: Dict[str, Any], year: str) -> str:
@@ -507,9 +656,11 @@ def write_feed(out: Path, index: Dict[str, Any], raw_base: str) -> None:
                      "report": raw_base + e["path"],
                      "files": {k: raw_base + v for k, v in e.get("files", {}).items()},
                      "blog": bool(e.get("blog")) and e["status"] == "active",
+                     "post": raw_base + e["post"] if e.get("post") and e["status"] == "active" else "",
                      "tweet": e.get("tweet", "") if e["status"] == "active" else ""})
     rows.sort(key=lambda r: r["id"], reverse=True)
-    feed = {"schema_version": 1, "generated_at": index.get("generated_at"), "reports": rows}
+    feed = {"schema_version": 1, "generated_at": index.get("generated_at"),
+            "bundle": raw_base + index["bundle"] if index.get("bundle") else "", "reports": rows}
     (out / "feed.json").write_text(json.dumps(feed, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
@@ -525,7 +676,7 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
     rules = load_rules(atari)
     ready = load_ready_rules(atari)
     today = now.strftime("%Y-%m-%d")
-    stats = {"published": 0, "updated": 0, "withdrawn": 0, "unchanged": 0}
+    stats = {"published": 0, "updated": 0, "withdrawn": 0, "unchanged": 0, "held": 0}
 
     targets = {fid for fid, r in reviews.items() if r["verdict"] == "confirmed" and r["publish"]}
     targets |= set(index["reports"])  # keep tracking what we already published
@@ -562,6 +713,15 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
         if not is_new and entry.get("fingerprint") == fingerprint:
             stats["unchanged"] += 1
             continue
+        iocs = ioc_rows(f)
+        stix = atari / "campaigns" / "stix" / f"{fid}.json"
+        if status == "active":
+            # Nothing is written for a finding that fails the release check; what is already public stays as it is.
+            problems = release_problems(f, iocs, stix.read_text(encoding="utf-8") if stix.is_file() else "")
+            if problems:
+                print(f"::error::{fid} was not published: {'; '.join(problems)}.")
+                stats["held"] += 1
+                continue
         if not is_new:
             entry["updated"] = today
         entry.update({"title": f["title"], "type": KIND_LABEL.get(f.get("kind", ""), f.get("kind", "")),
@@ -584,11 +744,11 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
             if (out / f"{base}.{ext}").exists():
                 (out / f"{base}.{ext}").unlink()
         # A withdrawn report keeps its text, but its indicator and rule files are removed.
-        iocs = ioc_rows(f)
         csv_dst, json_dst = out / f"{base}.iocs.csv", out / f"{base}.iocs.json"
         if iocs and status != "withdrawn":
-            if csv_src.is_file():
-                csv_dst.write_text(csv_src.read_text(encoding="utf-8"), encoding="utf-8")
+            # Atari's own export is used only when it lists every indicator; otherwise the list is written here.
+            if csv_src.is_file() and csv_rows(exports) == len(iocs):
+                csv_dst.write_text(exports, encoding="utf-8")
             else:
                 csv_dst.write_text("type,indicator_defanged,first_seen,last_seen\n" + "".join(
                     f"{r['type']},{json.dumps(r['defanged']) if ',' in r['defanged'] else r['defanged']},"
@@ -601,7 +761,6 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
             for dst in (csv_dst, json_dst):
                 if dst.exists():
                     dst.unlink()
-        stix = atari / "campaigns" / "stix" / f"{fid}.json"
         if stix.is_file():
             (out / entry["stix"]).write_text(stix.read_text(encoding="utf-8"), encoding="utf-8")
         if (out / entry["stix"]).exists():
@@ -615,6 +774,14 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
         # Chosen by the analyst (`blog: true` in review.yml): the website shows this report as a journal entry.
         entry["blog"] = bool(review.get("blog")) and status == "active"
         entry["tweet"] = compose_tweet(f, entry, rule_files) if status == "active" else ""
+        post_dst = out / f"{base}.post.md"
+        if entry["blog"]:
+            post_dst.write_text(render_post(f, review, entry, iocs, yara_rules, raw_base), encoding="utf-8")
+            entry["post"] = f"{base}.post.md"
+        else:
+            entry.pop("post", None)
+            if post_dst.exists():
+                post_dst.unlink()
         md.write_text(render(f, review, {**entry, "raw_base": raw_base, "blob_base": blob_base},
                              yara_rules, status, rule_files, yara), encoding="utf-8")
         index["reports"][fid] = entry
@@ -622,6 +789,7 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
 
     index["generated_at"] = now.strftime("%Y-%m-%dT%H:%M:%SZ") if any(
         stats[k] for k in ("published", "updated", "withdrawn")) else index.get("generated_at")
+    write_bundle(out, index)
     index_path.write_text(json.dumps(index, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
     write_readme(out, index)
     write_feed(out, index, raw_base)
