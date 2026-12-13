@@ -1,8 +1,29 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-13T18:54:16Z",
+  "generated_at": "2026-12-13T18:54:32Z",
   "bundle": "https://raw.githubusercontent.com/R0N1N9/cti/main/stix/all.stix.json",
   "reports": [
+    {
+      "id": "CTI-2026-0002",
+      "title": "CVE-2026-2699: EAR vulnerability in Progress ShareFile Storage Zones Controller (SZC)",
+      "type": "Vulnerability exploitation",
+      "confidence": "high",
+      "status": "active",
+      "published": "2026-12-13",
+      "updated": "2026-12-13",
+      "summary": "2 signal type(s) point to exploitation of CVE-2026-2699 in Progress ShareFile Storage Zones Controller. It is not in CISA KEV and no tracked source mentions it.",
+      "tags": [],
+      "tlp": "CLEAR",
+      "indicator_count": 0,
+      "url": "https://roninsec.org/cti/?r=CTI-2026-0002",
+      "report": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0002-cve-2026-2699-ear-vulnerability-in.md",
+      "files": {
+        "stix": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0002-cve-2026-2699-ear-vulnerability-in.stix.json"
+      },
+      "blog": true,
+      "post": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0002-cve-2026-2699-ear-vulnerability-in.post.md",
+      "tweet": "CTI-2026-0002: CVE-2026-2699: EAR vulnerability in Progress ShareFile Storage Zones Controller (SZC)\n\nHigh confidence. No public reporting found. ATT&CK T1190.\nSTIX 2.1: https://roninsec.org/cti/?r=CTI-2026-0002\n#CTI #threatintel #vulnerability"
+    },
     {
       "id": "CTI-2026-0001",
       "title": "Unattributed malware sample cluster of near-identical files (3 msi samples)",
@@ -20,9 +41,9 @@
       "url": "https://roninsec.org/cti/?r=CTI-2026-0001",
       "report": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.md",
       "files": {
-        "stix": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.stix.json",
         "iocs_csv": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.iocs.csv",
         "iocs_json": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.iocs.json",
+        "stix": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.stix.json",
         "yara": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.yar"
       },
       "blog": false,
