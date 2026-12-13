@@ -74,6 +74,10 @@ Nothing is posted automatically. The publisher writes a post of at most 280 char
 - **IDs and paths are permanent.** A report keeps its number and file name.
 - **Updates.** When Atari's finding changes (new indicators, new evidence) or you edit the note, the report is re-rendered and its `updated` date moves. The `published` date never changes.
 - **Withdrawal.** Changing the verdict to `dismissed` keeps the report but marks it `withdrawn` with your note, and removes its detection rules, indicator files and X post.
+- **Taking a report back.** Atari's **Withdraw report** button sets `publish: false` on a finding that is already public. The effect is the same as a withdrawal, but the finding stays confirmed in Atari. Approving it again publishes it again under the same ID. Earlier versions stay in this repository's git history: a withdrawal is not a deletion.
+- **Removing a blog post.** Atari's **Remove blog post** button drops `blog: true`. The post file is deleted and the website's journal no longer lists it; the report stays.
+- **Editing by hand.** You can edit a report (`.md`) or a post (`.post.md`) in this repository, for example with GitHub's pencil button. The publisher remembers what it last wrote and leaves a file alone once it differs, so your text survives later updates of the finding; `index.json` lists such files under `edited`. Delete the file to get the generated text back at the next publish. A withdrawal always rewrites the report. The title and summary shown in lists come from the finding, not from the edited file.
+- **Order.** `order: 1`, `order: 2`, ... in review.yml (Atari's **Move up** and **Move down** set them) put those reports first in `feed.json` and the README table, in that order. Reports without one follow, newest first.
 - **Archived findings.** When Atari archives a finding, the last version of the report stays as it is.
 - Do not edit reports by hand: the next update to the finding overwrites them. Put analysis in the `note` instead.
 
