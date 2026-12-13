@@ -86,6 +86,7 @@ def load_reviews(path: Path) -> Dict[str, Dict[str, Any]]:
             "note": str(row.get("note") or "").strip(),
             "by": str(row.get("by") or "").strip(),
             "publish": row.get("publish", True) is not False,
+            "blog": row.get("blog") is True,
         }
     return out
 
@@ -505,6 +506,7 @@ def write_feed(out: Path, index: Dict[str, Any], raw_base: str) -> None:
                      "indicator_count": e.get("indicator_count", 0), "url": e.get("url", ""),
                      "report": raw_base + e["path"],
                      "files": {k: raw_base + v for k, v in e.get("files", {}).items()},
+                     "blog": bool(e.get("blog")) and e["status"] == "active",
                      "tweet": e.get("tweet", "") if e["status"] == "active" else ""})
     rows.sort(key=lambda r: r["id"], reverse=True)
     feed = {"schema_version": 1, "generated_at": index.get("generated_at"), "reports": rows}
@@ -554,7 +556,7 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
         exports = csv_src.read_text(encoding="utf-8") if csv_src.is_file() else ""
         yara_rules = shareable_yara(fid, rules.get(fid, []), ready)
         fingerprint = hashlib.sha256("|".join([f.get("content_hash", ""), status, review.get("note", ""),
-                                               review.get("by", ""), exports, PACKAGE_VERSION, site_url, repo, branch,
+                                               review.get("by", ""), "blog" if review.get("blog") else "", exports, PACKAGE_VERSION, site_url, repo, branch,
                                                json.dumps(yara_rules, sort_keys=True),
                                                ]).encode()).hexdigest()[:16]
         if not is_new and entry.get("fingerprint") == fingerprint:
@@ -610,6 +612,8 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
         entry["summary"] = f.get("summary", "")
         entry["tags"] = sorted(set(f.get("categories", []) + f.get("labels", [])))[:12]
         entry["indicator_count"] = len(iocs)
+        # Chosen by the analyst (`blog: true` in review.yml): the website shows this report as a journal entry.
+        entry["blog"] = bool(review.get("blog")) and status == "active"
         entry["tweet"] = compose_tweet(f, entry, rule_files) if status == "active" else ""
         md.write_text(render(f, review, {**entry, "raw_base": raw_base, "blob_base": blob_base},
                              yara_rules, status, rule_files, yara), encoding="utf-8")

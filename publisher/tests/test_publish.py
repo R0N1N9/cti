@@ -209,3 +209,20 @@ def test_no_yara_is_published_when_nothing_passes(tmp_path):
 def test_ioc_only_detection():
     assert publish.ioc_only(HASHES) and publish.ioc_only('rule X { strings: $a = "a"\n condition: filesize < 1 }'.replace("strings:", "\n strings:\n"))
     assert not publish.ioc_only(UNIQUE)
+
+
+def test_blog_choice_reaches_the_feed(tmp_path):
+    atari = make_atari(tmp_path, [finding("at-a"), finding("at-b")], """
+at-a: {verdict: confirmed, blog: true}
+at-b: {verdict: confirmed}
+""")
+    out = tmp_path / "cti"
+    out.mkdir()
+    publish.publish(atari, out, NOW)
+    feed = {r["id"]: r for r in json.loads((out / "feed.json").read_text())["reports"]}
+    assert feed["CTI-2026-0001"]["blog"] is True and feed["CTI-2026-0002"]["blog"] is False
+    # Turning it on later re-renders the entry; withdrawing turns it off.
+    (atari / "campaigns" / "review.yml").write_text("at-a: {verdict: dismissed, blog: true}\nat-b: {verdict: confirmed, blog: true}\n")
+    stats = publish.publish(atari, out, LATER)
+    feed = {r["id"]: r for r in json.loads((out / "feed.json").read_text())["reports"]}
+    assert stats["updated"] == 1 and feed["CTI-2026-0002"]["blog"] is True and feed["CTI-2026-0001"]["blog"] is False
