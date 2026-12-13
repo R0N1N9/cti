@@ -226,3 +226,91 @@ at-b: {verdict: confirmed}
     stats = publish.publish(atari, out, LATER)
     feed = {r["id"]: r for r in json.loads((out / "feed.json").read_text())["reports"]}
     assert stats["updated"] == 1 and feed["CTI-2026-0002"]["blog"] is True and feed["CTI-2026-0001"]["blog"] is False
+
+
+def test_generated_rule_carries_its_test_record(tmp_path):
+    f = finding("at-a", kind="malware")
+    atari = make_atari(tmp_path, [f], "at-a: {verdict: confirmed}\n")
+    feeds = atari / "campaigns" / "feeds"
+    (feeds / "autonomy.json").write_text(json.dumps({"generated_at": "2026-12-13T12:30:00Z", "ready_rules": {"at-a": {"id": "at-a:strict"}}}))
+    (feeds / "signature_drafts.json").write_text(json.dumps([
+        {"id": "at-a:strict", "finding_id": "at-a", "fmt": "yara", "body": UNIQUE, "title": "Cluster draft (strict)",
+         "fp_risk": {"level": "low", "reasons": ["Checked against 14,742,182 strings from clean Windows and Office files."]},
+         "coverage": {"matched": 3, "parsed": 3, "total": 5},
+         "strings": [{"tier": "unique"}, {"tier": "unique"}, {"tier": "support"}],
+         "tests": [{"expect": True}, {"expect": True}, {"expect": False}]}]))
+    out = tmp_path / "cti"
+    out.mkdir()
+    publish.publish(atari, out, NOW)
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    yar = (out / entry["files"]["yara"]).read_text()
+    assert "// Test record" in yar
+    assert "Tested on 2026-12-13: matches 3 of 3 parsed samples of this finding (5 known)" in yar
+    assert "2 of its strings occur in no other finding and are absent from 14,742,182 strings" in yar
+    assert "Unit tests: 2 case(s) that must match and 1 that must not; all pass." in yar
+    assert yar.index("// Test record") < yar.index("rule ")
+
+
+def test_incomplete_or_private_findings_are_held_and_others_still_publish(tmp_path):
+    missing = finding("at-a", indicators=[{"indicator_type": "domain", "defanged_value": "evil[.]example"},
+                                          {"indicator_type": "ip", "defanged_value": ""}])
+    private = finding("at-b", indicators=[{"indicator_type": "ip", "defanged_value": "198[.]51[.]100[.]7", "providers": ["wana"]}])
+    good = finding("at-c")
+    atari = make_atari(tmp_path, [missing, private, good],
+                       "at-a: {verdict: confirmed}\nat-b: {verdict: confirmed}\nat-c: {verdict: confirmed}\n")
+    out = tmp_path / "cti"
+    out.mkdir()
+    stats = publish.publish(atari, out, NOW)
+    assert stats["held"] == 2 and stats["published"] == 1
+    assert set(json.loads((out / "index.json").read_text())["reports"]) == {"at-c"}
+    assert publish.release_problems(good, publish.ioc_rows(good), json.dumps({"objects": [{"x_atari_honeynet": 1}]}))
+    assert publish.release_problems(good, publish.ioc_rows(good), '{"objects": []}') == []
+
+
+def test_short_atari_csv_is_replaced_by_the_full_list(tmp_path):
+    f = finding("at-a", indicators=[{"indicator_type": "domain", "defanged_value": "a[.]example"},
+                                    {"indicator_type": "domain", "defanged_value": "b[.]example"}])
+    atari = make_atari(tmp_path, [f], "at-a: {verdict: confirmed}\n")
+    (atari / "campaigns" / "exports" / "at-a.csv").write_text("type,indicator_defanged\ndomain,a[.]example\n")
+    out = tmp_path / "cti"
+    out.mkdir()
+    publish.publish(atari, out, NOW)
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    assert publish.csv_rows((out / entry["files"]["iocs_csv"]).read_text()) == 2 == entry["indicator_count"]
+
+
+def test_combined_bundle_holds_active_reports_only(tmp_path):
+    atari = make_atari(tmp_path, [finding("at-a"), finding("at-b", title="Other")], "at-a: {verdict: confirmed}\nat-b: {verdict: confirmed}\n")
+    stix = atari / "campaigns" / "stix"
+    (stix / "at-a.json").write_text(json.dumps({"type": "bundle", "objects": [{"id": "indicator--1"}, {"id": "identity--x"}]}))
+    (stix / "at-b.json").write_text(json.dumps({"type": "bundle", "objects": [{"id": "indicator--2"}, {"id": "identity--x"}]}))
+    out = tmp_path / "cti"
+    out.mkdir()
+    publish.publish(atari, out, NOW)
+    bundle = json.loads((out / "stix" / "all.stix.json").read_text())
+    assert [o["id"] for o in bundle["objects"]] == ["identity--x", "indicator--1", "indicator--2"]
+    assert json.loads((out / "feed.json").read_text())["bundle"].endswith("/stix/all.stix.json")
+    (atari / "campaigns" / "review.yml").write_text("at-a: {verdict: confirmed}\nat-b: {verdict: dismissed}\n")
+    publish.publish(atari, out, LATER)
+    assert [o["id"] for o in json.loads((out / "stix" / "all.stix.json").read_text())["objects"]] == ["identity--x", "indicator--1"]
+
+
+def test_blog_choice_writes_a_post_from_the_template(tmp_path):
+    f = finding("at-a", title="Loader at evil.example")
+    atari = make_atari(tmp_path, [f], "at-a: {verdict: confirmed, blog: true, note: Seen twice.}\n")
+    out = tmp_path / "cti"
+    out.mkdir()
+    publish.publish(atari, out, NOW, site_url="https://site.example/cti")
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    post = (out / entry["post"]).read_text()
+    assert post.startswith("# Loader at evil[.]example")
+    for heading in ("## What we found", "## Why it matters", "## How to detect it", "## Get the data"):
+        assert heading in post
+    assert "> Seen twice." in post and "**Indicators:** 1 in the full list (1 domain)" in post
+    assert "**YARA:** none published" in post and "https://site.example/cti/?r=" in post
+    row = json.loads((out / "feed.json").read_text())["reports"][0]
+    assert row["post"].endswith(".post.md")
+    (atari / "campaigns" / "review.yml").write_text("at-a: {verdict: confirmed}\n")
+    publish.publish(atari, out, LATER, site_url="https://site.example/cti")
+    assert not (out / entry["post"]).exists()
+    assert json.loads((out / "feed.json").read_text())["reports"][0]["post"] == ""
