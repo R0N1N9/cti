@@ -25,8 +25,18 @@ Reports in this repo are produced from findings of [Atari](https://github.com/R0
 | `CTI-<year>-<nnnn>-<slug>.md` | The finished (FINTEL) report. Its front matter carries the title, summary, tags, dates, confidence, the report's public address and direct links to the files below, so a website can render it as it is. YARA rules are also shown inside the report when they are short. |
 | `.stix.json` | STIX 2.1 bundle from Atari. |
 | `.iocs.csv`, `.iocs.json` | The indicators. The CSV is defanged; the JSON gives each one defanged and plain, with type, dates and sources. Absent when the finding has no indicators (a new extortion brand, for one). |
-| `.yar` | Atari's YARA rules for the finding plus any analyst rule tied to it in `campaigns/rules/custom`. Withheld rules are left out. Absent when there is none. |
-| `.sigma.yml`, `.suricata.rules` | Where Atari generated them. |
+| `.yar` | YARA rules that are safe to share (see below). Absent when the finding has none. |
+
+### Which signatures are shared
+
+Only YARA, and only rules built on what is unique to the activity:
+
+- a rule you saved for the finding in Atari's rule editor (`campaigns/rules/custom`), unless it is withheld or failed validation;
+- the one generated rule for the finding that passed every gate in Atari: false-positive risk rated low, built on strings that appear in no unrelated finding and are absent from the clean-software string set, its unit tests pass, it matches at least two parsed samples of the finding and none of any unrelated finding. Atari lists these in `campaigns/feeds/autonomy.json` under `ready_rules`.
+
+Never shared as a signature: a rule that only lists the finding's hashes, domains or addresses, in any format (the Sigma and Suricata exports are of this kind, as are hash-list YARA rules), a rule on a bare fingerprint such as one import hash, and any rule with no strings section or whose condition does not use its strings. Those values are already in the indicator files and the STIX bundle.
+
+Many findings therefore have no `.yar`. To publish one for such a finding, write and save a rule for it in the rule editor.
 
 `feed.json` at the root lists every report, newest first, with its summary, tags, absolute links to every file and a ready post for X (`tweet`). It is the one file a website needs to read.
 
@@ -38,7 +48,7 @@ Once the site shows reports, set the repository variable `CTI_SITE_URL` here (Se
 
 ## Posting to X
 
-Nothing is posted automatically. The publisher writes a post of at most 280 characters (as X counts them) for each active report: its ID and title, up to two defanged indicators, confidence, what the package holds, the link and hashtags. It is in `feed.json` and `index.json` as `tweet`, and Atari shows it on the finding's page with a Copy button.
+Nothing is posted automatically. The publisher writes a post of at most 280 characters (as X counts them) for each active report: its ID and title, up to two defanged indicators, confidence, what the package holds (YARA is named only when a rule was shared), the link and hashtags. It is in `feed.json` and `index.json` as `tweet`, and Atari shows it on the finding's page with a Copy button.
 
 ## After publishing
 
@@ -50,7 +60,7 @@ Nothing is posted automatically. The publisher writes a post of at most 280 char
 
 ## How it works
 
-`publisher/publish.py` reads a checkout of the Atari repo (`campaigns/findings`, `campaigns/archive`, `campaigns/stix`, `campaigns/exports`, `campaigns/feeds/rules.json` and `campaigns/review.yml`) and writes `reports/`, `index.json`, `feed.json` and the table in `README.md`. The workflow runs it hourly.
+`publisher/publish.py` reads a checkout of the Atari repo (`campaigns/findings`, `campaigns/archive`, `campaigns/stix`, `campaigns/exports`, `campaigns/feeds/rules.json`, `campaigns/feeds/autonomy.json`, `campaigns/feeds/signature_drafts.json` and `campaigns/review.yml`) and writes `reports/`, `index.json`, `feed.json` and the table in `README.md`. The workflow runs it hourly.
 
 Atari is a private repo, so the workflow reads it with the `ATARI_READ_TOKEN` secret of this repo. To create it: GitHub, Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token. Repository access: Only select repositories, `R0N1N9/atari`. Permissions: Repository permissions, Contents, Read-only (Metadata is added automatically). Then in this repo: Settings, Secrets and variables, Actions, New repository secret, name `ATARI_READ_TOKEN`. Fine-grained tokens expire, at most a year out; when the workflow starts failing at its second checkout step, generate a new one and replace the secret.
 

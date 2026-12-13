@@ -10,7 +10,7 @@ Every report is **TLP:CLEAR** and may be shared freely. Indicators are defanged 
 - Next to each report, under the same name:
   - `.stix.json`: the STIX 2.1 bundle.
   - `.iocs.csv` and `.iocs.json`: the indicators (the CSV is defanged; the JSON has both forms).
-  - `.yar`: the YARA rules, where the finding has samples or an analyst wrote one. Also `.sigma.yml` and `.suricata.rules` where available.
+  - `.yar`: YARA rules built on what is unique to the activity, published only when false positives are unlikely. Rules that merely list a finding's hashes, domains or addresses are not published as signatures; those values are in the indicator files.
 - `feed.json`: every report with its summary and direct links to each file, for a website to list.
 - `index.json`: the publisher's own catalogue.
 

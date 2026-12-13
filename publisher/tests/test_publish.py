@@ -79,7 +79,8 @@ def test_rerun_is_stable_and_changes_update(tmp_path):
 
 def test_dismissal_after_publishing_withdraws(tmp_path):
     atari = make_atari(tmp_path, [finding("at-a")], "at-a: {verdict: confirmed}\n")
-    (atari / "campaigns" / "exports" / "at-a.yar").write_text("rule x { condition: true }")
+    (atari / "campaigns" / "feeds" / "rules.json").write_text(json.dumps([
+        {"finding_id": "at-a", "fmt": "yara", "basis": "custom", "body": ANALYST}]))
     out = tmp_path / "cti"
     out.mkdir()
     publish.publish(atari, out, NOW)
@@ -115,16 +116,41 @@ def test_malformed_review_publishes_nothing(tmp_path):
     assert publish.publish(atari, out, NOW)["published"] == 0
 
 
+UNIQUE = """rule Atari_cluster_strict {
+    meta:
+        author = "RoninSec, Atari (generated draft: review before use)"
+    strings:
+        $u1 = "agent_win exception: %s" ascii
+        $u2 = "%sdsh-agent-%lu.log" ascii
+    condition:
+        uint16(0) == 0x5A4D and all of ($u*)
+}"""
+HASHES = 'rule Atari_hashes { condition: hash.sha256(0, filesize) == "aa" }'
+ANALYST = 'rule Analyst_rule { strings: $a = "unique marker" condition: $a }'.replace("strings:", "\n strings:\n ").replace("condition:", "\n condition:\n ")
+
+
 def test_package_has_iocs_yara_feed_and_tweet(tmp_path):
     f = finding("at-a", kind="malware", title="Acme loader at evil.example")
     atari = make_atari(tmp_path, [f], "at-a: {verdict: confirmed}\n")
-    exp = atari / "campaigns" / "exports"
-    (exp / "at-a.yar").write_text("rule Atari_hashes { condition: true }\n")
+    exp, feeds = atari / "campaigns" / "exports", atari / "campaigns" / "feeds"
+    (exp / "at-a.yar").write_text(HASHES)
+    (exp / "at-a.sigma.yml").write_text("title: listed indicators\n")
     (exp / "at-a.csv").write_text("type,indicator_defanged\ndomain,evil[.]example\n")
-    (atari / "campaigns" / "feeds" / "rules.json").write_text(json.dumps([
-        {"finding_id": "at-a", "fmt": "yara", "body": "rule Atari_hashes { condition: true }"},
-        {"finding_id": "at-a", "fmt": "yara", "basis": "custom", "body": "rule Analyst_rule { condition: false }"},
-        {"finding_id": "at-a", "fmt": "yara", "withheld": "too broad", "body": "rule Held_back { condition: true }"},
+    (feeds / "rules.json").write_text(json.dumps([
+        {"finding_id": "at-a", "fmt": "yara", "basis": "indicators", "body": HASHES},
+        {"finding_id": "at-a", "fmt": "yara", "basis": "pattern", "body": 'rule Imp { condition: pe.imphash() == "x" }'},
+        {"finding_id": "at-a", "fmt": "yara", "basis": "custom", "body": ANALYST},
+        {"finding_id": "at-a", "fmt": "yara", "basis": "custom", "body": HASHES.replace("Atari_hashes", "Analyst_hashes")},
+        {"finding_id": "at-a", "fmt": "yara", "basis": "custom", "withheld": "too broad",
+         "body": ANALYST.replace("Analyst_rule", "Held_back")},
+        {"finding_id": "at-a", "fmt": "sigma", "basis": "indicators", "body": "title: x"},
+    ]))
+    (feeds / "autonomy.json").write_text(json.dumps({"ready_rules": {"at-a": {"id": "at-a:strict"}}}))
+    (feeds / "signature_drafts.json").write_text(json.dumps([
+        {"id": "at-a:strict", "finding_id": "at-a", "fmt": "yara", "fp_risk": {"level": "low"},
+         "coverage": {"matched": 3, "parsed": 3}, "title": "Cluster draft (strict)", "body": UNIQUE},
+        {"id": "at-a:broad", "finding_id": "at-a", "fmt": "yara", "fp_risk": {"level": "medium"},
+         "body": UNIQUE.replace("strict", "broad")},
     ]))
     out = tmp_path / "cti"
     out.mkdir()
@@ -132,7 +158,13 @@ def test_package_has_iocs_yara_feed_and_tweet(tmp_path):
     entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
     base = entry["path"][:-3]
     yar = (out / f"{base}.yar").read_text()
-    assert yar.count("rule Atari_hashes") == 1 and "Analyst_rule" in yar and "Held_back" not in yar
+    # Shared: the analyst's rule and the generated rule that passed every gate. Not shared: anything
+    # that only lists indicators or a bare fingerprint, withheld rules, and drafts above low risk.
+    assert "rule Analyst_rule" in yar and "rule Atari_cluster_strict" in yar
+    for name in ("Atari_hashes", "Analyst_hashes", "Imp", "Held_back", "broad"):
+        assert name not in yar
+    assert "generated draft" not in yar and "passed automated false-positive gates" in yar
+    assert not (out / f"{base}.sigma.yml").exists()
     iocs = json.loads((out / f"{base}.iocs.json").read_text())["indicators"]
     assert iocs[0]["value"] == "evil.example" and iocs[0]["defanged"] == "evil[.]example"
     assert (out / f"{base}.iocs.csv").read_text().startswith("type,indicator_defanged")
@@ -144,7 +176,7 @@ def test_package_has_iocs_yara_feed_and_tweet(tmp_path):
     assert publish.tweet_len(tweet) <= 280 and feed["url"] in tweet and "#YARA" in tweet
     assert "evil.example" not in tweet and "evil[.]example" in tweet
     md = (out / entry["path"]).read_text()
-    assert "```yara" in md and "Analyst_rule" in md and "url: https://site.example/cti/?r=CTI-2026-0001" in md
+    assert "```yara" in md and "Analyst_rule" in md and "listed indicators" not in md and "url: https://site.example/cti/?r=CTI-2026-0001" in md
 
     # Withdrawing removes the indicator and rule files and the post, and keeps the report.
     (atari / "campaigns" / "review.yml").write_text("at-a: {verdict: dismissed, note: benign}\n")
@@ -159,3 +191,21 @@ def test_tweet_fits_with_a_very_long_title(tmp_path):
     entry = {"id": "CTI-2026-0001", "confidence": "high", "url": "https://github.com/R0N1N9/cti/blob/main/" + "x" * 90}
     tweet = publish.compose_tweet(f, entry, ["a.yar"])
     assert publish.tweet_len(tweet) <= 280 and entry["url"] in tweet and tweet.startswith("CTI-2026-0001: A very")
+
+
+def test_no_yara_is_published_when_nothing_passes(tmp_path):
+    atari = make_atari(tmp_path, [finding("at-a")], "at-a: {verdict: confirmed}\n")
+    (atari / "campaigns" / "exports" / "at-a.yar").write_text(HASHES)
+    (atari / "campaigns" / "feeds" / "rules.json").write_text(json.dumps([
+        {"finding_id": "at-a", "fmt": "yara", "basis": "indicators", "body": HASHES}]))
+    out = tmp_path / "cti"
+    out.mkdir()
+    publish.publish(atari, out, NOW)
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    assert "yara" not in entry["files"] and "#YARA" not in entry["tweet"]
+    assert not list(out.glob("reports/*/*.yar"))
+
+
+def test_ioc_only_detection():
+    assert publish.ioc_only(HASHES) and publish.ioc_only('rule X { strings: $a = "a"\n condition: filesize < 1 }'.replace("strings:", "\n strings:\n"))
+    assert not publish.ioc_only(UNIQUE)

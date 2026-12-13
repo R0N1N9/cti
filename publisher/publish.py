@@ -7,11 +7,18 @@ analyst verdicts in campaigns/review.yml) and writes reports into this repo:
     reports/<year>/<CTI-id>-<slug>.stix.json  the STIX 2.1 bundle behind it
     reports/<year>/<CTI-id>-<slug>.iocs.csv   the indicators, defanged
     reports/<year>/<CTI-id>-<slug>.iocs.json  the indicators, defanged and plain
-    reports/<year>/<CTI-id>-<slug>.yar        the YARA rules (also .sigma.yml, .suricata.rules)
+    reports/<year>/<CTI-id>-<slug>.yar        the YARA rules that are safe to share (see below)
     index.json                            the catalogue of published products
     feed.json                             the same catalogue for a website: summary,
                                           absolute links to every file, a ready post for X
     README.md                             the table between the INDEX markers
+
+Signatures: only YARA rules built on what is unique to the finding are shared, and only when
+false positives are unlikely. That means a rule an analyst saved for the finding, or the one
+generated rule that passed every gate in Atari (low false-positive risk, strings absent from
+clean software and from unrelated findings, unit tests pass, no match on unrelated samples).
+Rules that only list the finding's own hashes, domains or addresses are never shared as
+signatures: those values are in the indicator files.
 
 Only findings with `verdict: confirmed` are published. A confirmed finding can be
 held back with `publish: false`. A published report is never deleted: if the
@@ -40,10 +47,11 @@ INDEX_START = "<!-- INDEX:START -->"
 INDEX_END = "<!-- INDEX:END -->"
 MAX_INDICATORS = 50
 # Atari per-finding rule exports -> suffix used next to the report.
-RULE_EXPORTS = {"sigma.yml": "sigma.yml", "rules": "suricata.rules", "yar": "yar"}
+# Rule files earlier versions wrote next to a report. Indicator-list rules are no longer shared.
+RETIRED_RULE_FILES = ("sigma.yml", "suricata.rules")
 CTI_REPO = "R0N1N9/cti"
 # Bump to re-render every published report after a change to what the publisher writes.
-PACKAGE_VERSION = "2"
+PACKAGE_VERSION = "3"
 TWEET_LIMIT = 280
 TWEET_URL_LEN = 23  # X counts every link as 23 characters
 
@@ -158,21 +166,65 @@ def ioc_rows(f: Dict[str, Any]) -> List[Dict[str, Any]]:
     return rows
 
 
-def yara_text(export: str, rules: List[Dict[str, Any]]) -> str:
-    """The finding's YARA file: Atari's export plus any rule of the finding that is not in it
-    (analyst-written rules, for one). Withheld rules stay out."""
-    text = export.rstrip()
+def load_ready_rules(atari: Path) -> Dict[str, Dict[str, Any]]:
+    """Per finding, the generated YARA rule that passed every gate in Atari (feeds/autonomy.json),
+    with its text from feeds/signature_drafts.json."""
+    feeds = atari / "campaigns" / "feeds"
+    try:
+        ready = json.loads((feeds / "autonomy.json").read_text(encoding="utf-8")).get("ready_rules") or {}
+        drafts = json.loads((feeds / "signature_drafts.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError, AttributeError):
+        return {}
+    by_id = {d.get("id"): d for d in drafts if isinstance(d, dict)}
+    out: Dict[str, Dict[str, Any]] = {}
+    for fid, r in ready.items() if isinstance(ready, dict) else []:
+        d = by_id.get((r or {}).get("id"))
+        if d and d.get("fmt") == "yara" and str((d.get("fp_risk") or {}).get("level")) == "low" and d.get("body"):
+            out[fid] = d
+    return out
+
+
+def ioc_only(body: str) -> bool:
+    """True for a YARA rule that matches on nothing but listed values: no strings section, or a
+    condition that never uses its strings, so it is the indicator list again in another format."""
+    text = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
+    text = re.sub(r"^\s*//.*$", "", text, flags=re.M)
+    if not re.search(r"^\s*strings\s*:", text, flags=re.M):
+        return True
+    cond = text.split("condition:", 1)[-1]
+    return not re.search(r"\$|\bthem\b", cond)
+
+
+def shareable_yara(fid: str, rules: List[Dict[str, Any]], ready: Dict[str, Dict[str, Any]]) -> List[Dict[str, str]]:
+    """The YARA rules of a finding that may be published, each with why it qualifies."""
+    out: List[Dict[str, str]] = []
     for r in rules:
         body = (r.get("body") or "").strip()
-        if r.get("fmt") != "yara" or r.get("withheld") or not body:
-            continue
-        names = re.findall(r"^\s*(?:private\s+|global\s+)*rule\s+(\w+)", body, flags=re.M)
-        if names and all(re.search(rf"\brule\s+{re.escape(n)}\b", text) for n in names):
-            continue
-        if not names and body in text:
-            continue
-        text = (text + "\n\n" if text else "") + body
-    return text + "\n" if text else ""
+        if (r.get("fmt") == "yara" and r.get("basis") == "custom" and body and not r.get("withheld")
+                and r.get("validated", True) is not False and not ioc_only(body)):
+            out.append({"body": body, "title": r.get("title") or "Analyst rule",
+                        "why": "written and saved by the analyst for this finding"})
+    d = ready.get(fid)
+    if d and not ioc_only(d["body"]):
+        cov = d.get("coverage") or {}
+        body = d["body"].strip().replace("(generated draft: review before use)",
+                                         "(generated; passed automated false-positive gates)")
+        out.append({"body": body, "title": d.get("title") or "Generated rule",
+                    "why": f"built on strings found in this finding's samples and in no unrelated finding or clean "
+                           f"software; matches {cov.get('matched', '?')} of {cov.get('parsed', '?')} parsed samples "
+                           f"and none from unrelated findings"})
+    return out
+
+
+def yara_file(rules: List[Dict[str, str]]) -> str:
+    if not rules:
+        return ""
+    bodies = "\n\n".join(r["body"] for r in rules)
+    imports = [f'import "{m}"' for m in ("pe", "elf", "hash", "math")
+               if re.search(rf"\b{m}\.", bodies) and not re.search(rf'^\s*import\s+"{m}"', bodies, flags=re.M)]
+    head = ["// Published by RoninSec from an analyst-confirmed finding. TLP:CLEAR.",
+            "// Test against your own clean files before alerting or blocking on a match."]
+    return "\n".join(head + imports) + "\n\n" + bodies + "\n"
 
 
 def tweet_len(text: str) -> int:
@@ -207,9 +259,7 @@ def compose_tweet(f: Dict[str, Any], entry: Dict[str, Any], rule_files: List[str
         facts.append("no public reporting found")
     if f.get("mitre_techniques"):
         facts.append("ATT&CK " + ", ".join(f["mitre_techniques"][:3]))
-    has = ["STIX 2.1"] + (["IOCs"] if iocs else []) + [n for n, ext in (("YARA", ".yar"), ("Sigma", ".sigma.yml"),
-                                                                       ("Suricata", ".suricata.rules"))
-                                                       if any(x.endswith(ext) for x in rule_files)]
+    has = ["STIX 2.1"] + (["IOCs"] if iocs else []) + (["YARA"] if any(x.endswith(".yar") for x in rule_files) else [])
     tags = ["#CTI", "#threatintel"]
     tags += {"actor": ["#ransomware"], "exploitation": ["#vulnerability"], "malware": ["#malware"],
              "infrastructure": ["#infosec"]}.get(kind or "", [])
@@ -279,7 +329,7 @@ def key_judgments(f: Dict[str, Any]) -> List[str]:
 # --------------------------------------------------------------------------- render
 
 FILE_LABEL = {"stix": "STIX 2.1 bundle", "iocs_csv": "Indicators (CSV, defanged)", "iocs_json": "Indicators (JSON)",
-              "yara": "YARA rules", "sigma": "Sigma rules", "suricata": "Suricata rules"}
+              "yara": "YARA rules"}
 YARA_INLINE_LIMIT = 6000
 
 
@@ -383,8 +433,7 @@ def render(f: Dict[str, Any], review: Dict[str, Any], entry: Dict[str, Any],
         L.append(f"- ATT&CK [{t}](https://attack.mitre.org/techniques/{t.replace('.', '/')}/)")
     if status != "withdrawn":
         for r in rules:
-            if not r.get("withheld"):
-                L.append(f"- {r.get('fmt', '').capitalize()} rule: {r.get('title')} (matches on {r.get('matches_on')})")
+            L.append(f"- YARA rule: {r['title']} ({r['why']})")
     if files:
         for kind, path in files.items():
             L.append(f"- {FILE_LABEL.get(kind, kind)}: [{Path(path).name}]({link(path)})")
@@ -394,7 +443,9 @@ def render(f: Dict[str, Any], review: Dict[str, Any], entry: Dict[str, Any],
         L.append(f"- STIX 2.1 bundle: [{Path(entry['stix']).name}]({Path(entry['stix']).name})")
     L.append("")
     if yara.strip() and status != "withdrawn" and len(yara) <= YARA_INLINE_LIMIT:
-        L += ["### YARA", "", "Experimental: test against your own clean files before alerting on it.", "",
+        L += ["### YARA", "",
+              "Only rules built on what is unique to this activity are shared; rules that just list its indicators "
+              "are not. Test against your own clean files before alerting on a match.", "",
               "```yara", yara.strip(), "```", ""]
 
     if f.get("recommended_actions"):
@@ -470,6 +521,7 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
              else {"schema_version": 1, "reports": {}})
     reviews = load_reviews(atari / "campaigns" / "review.yml")
     rules = load_rules(atari)
+    ready = load_ready_rules(atari)
     today = now.strftime("%Y-%m-%d")
     stats = {"published": 0, "updated": 0, "withdrawn": 0, "unchanged": 0}
 
@@ -498,12 +550,12 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
         else:
             is_new = False
         # Only re-render when the source or the review changed, so dates stay stable.
-        exports = "".join(p.read_text(encoding="utf-8") for p in sorted(
-            (atari / "campaigns" / "exports").glob(f"{fid}.*")))
+        csv_src = atari / "campaigns" / "exports" / f"{fid}.csv"
+        exports = csv_src.read_text(encoding="utf-8") if csv_src.is_file() else ""
+        yara_rules = shareable_yara(fid, rules.get(fid, []), ready)
         fingerprint = hashlib.sha256("|".join([f.get("content_hash", ""), status, review.get("note", ""),
                                                review.get("by", ""), exports, PACKAGE_VERSION, site_url, repo, branch,
-                                               json.dumps([r.get("body") for r in rules.get(fid, [])
-                                                           if r.get("fmt") == "yara" and not r.get("withheld")]),
+                                               json.dumps(yara_rules, sort_keys=True),
                                                ]).encode()).hexdigest()[:16]
         if not is_new and entry.get("fingerprint") == fingerprint:
             stats["unchanged"] += 1
@@ -518,21 +570,19 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
         rule_files: List[str] = []
         base = entry["path"][:-3]
         files: Dict[str, str] = {}
-        yara = ""
-        for src_ext, dst_ext in RULE_EXPORTS.items():
-            src, dst = atari / "campaigns" / "exports" / f"{fid}.{src_ext}", out / f"{base}.{dst_ext}"
-            text = src.read_text(encoding="utf-8") if src.is_file() else ""
-            if dst_ext == "yar":
-                text = yara = yara_text(text, rules.get(fid, []))
-            if text and status != "withdrawn":
-                dst.write_text(text, encoding="utf-8")
-                rule_files.append(dst.name)
-                files[{"yar": "yara", "sigma.yml": "sigma", "suricata.rules": "suricata"}[dst_ext]] = f"{base}.{dst_ext}"
-            elif dst.exists():
-                dst.unlink()
+        yara = yara_file(yara_rules)
+        yar_dst = out / f"{base}.yar"
+        if yara and status != "withdrawn":
+            yar_dst.write_text(yara, encoding="utf-8")
+            rule_files.append(yar_dst.name)
+            files["yara"] = f"{base}.yar"
+        elif yar_dst.exists():
+            yar_dst.unlink()
+        for ext in RETIRED_RULE_FILES:
+            if (out / f"{base}.{ext}").exists():
+                (out / f"{base}.{ext}").unlink()
         # A withdrawn report keeps its text, but its indicator and rule files are removed.
         iocs = ioc_rows(f)
-        csv_src = atari / "campaigns" / "exports" / f"{fid}.csv"
         csv_dst, json_dst = out / f"{base}.iocs.csv", out / f"{base}.iocs.json"
         if iocs and status != "withdrawn":
             if csv_src.is_file():
@@ -554,7 +604,7 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
             (out / entry["stix"]).write_text(stix.read_text(encoding="utf-8"), encoding="utf-8")
         if (out / entry["stix"]).exists():
             files["stix"] = entry["stix"]
-        order = ["stix", "iocs_csv", "iocs_json", "yara", "sigma", "suricata"]
+        order = ["stix", "iocs_csv", "iocs_json", "yara"]
         entry["files"] = {k: files[k] for k in order if k in files}
         entry["url"] = f"{site_url}/?r={entry['id']}" if site_url else blob_base + entry["path"]
         entry["summary"] = f.get("summary", "")
@@ -562,7 +612,7 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
         entry["indicator_count"] = len(iocs)
         entry["tweet"] = compose_tweet(f, entry, rule_files) if status == "active" else ""
         md.write_text(render(f, review, {**entry, "raw_base": raw_base, "blob_base": blob_base},
-                             rules.get(fid, []), status, rule_files, yara), encoding="utf-8")
+                             yara_rules, status, rule_files, yara), encoding="utf-8")
         index["reports"][fid] = entry
         stats["published" if is_new else "withdrawn" if status == "withdrawn" else "updated"] += 1
 
