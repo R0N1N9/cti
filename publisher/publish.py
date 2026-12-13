@@ -46,6 +46,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import evidence as evidence_cards  # noqa: E402
+
 ATARI_REPO = "https://github.com/R0N1N9/atari"
 ATARI_BLOB = f"{ATARI_REPO}/blob/main"
 INDEX_START = "<!-- INDEX:START -->"
@@ -56,7 +59,7 @@ MAX_INDICATORS = 50
 RETIRED_RULE_FILES = ("sigma.yml", "suricata.rules")
 CTI_REPO = "R0N1N9/cti"
 # Bump to re-render every published report after a change to what the publisher writes.
-PACKAGE_VERSION = "6"
+PACKAGE_VERSION = "7"
 # Sources whose data is first-party (the honeynet, the sandbox) and must never be published; the same
 # names as Atari's backend/connectors/intake.py.
 PRIVATE_PROVIDERS = frozenset({"wana", "shikoro", "vivi"})  # vivi: Shikoro's earlier name
@@ -520,6 +523,8 @@ def render(f: Dict[str, Any], review: Dict[str, Any], entry: Dict[str, Any],
         L += ["## How we found this", "",
               "The steps that led to this report, in order. Names of people, forums and accounts are left out on purpose.", ""]
         L += trail_lines(entry["trail"]) + [""]
+        if entry.get("evidence") and entry.get("raw_base"):
+            L += evidence_cards.markdown(entry["evidence"], entry["raw_base"])
 
     L += ["## Handling and provenance", "",
           "- **TLP:CLEAR:** may be shared without restriction.",
@@ -678,6 +683,8 @@ def render_post(f: Dict[str, Any], review: Dict[str, Any], entry: Dict[str, Any]
         L += [f"> {defang_text(review['note'])}", ""]
     if entry.get("trail"):
         L += ["## How we found this", ""] + trail_lines(entry["trail"]) + [""]
+        if entry.get("evidence"):
+            L += evidence_cards.markdown(entry["evidence"], raw_base)
     L += ["## Why it matters", "", WHY_IT_MATTERS.get(f.get("kind", ""), WHY_IT_MATTERS["infrastructure"])]
     L += ["", "## How to detect it", ""]
     if iocs:
@@ -753,6 +760,8 @@ def write_feed(out: Path, index: Dict[str, Any], raw_base: str) -> None:
                      "blog": bool(e.get("blog")) and e["status"] == "active",
                      "post": raw_base + e["post"] if e.get("post") and e["status"] == "active" else "",
                      "trail": e.get("trail", []) if e["status"] == "active" else [],
+                     "evidence": [{"url": raw_base + p["file"], "alt": p["alt"], "captions": p["captions"]}
+                                  for p in e.get("evidence", [])] if e["status"] == "active" else [],
                      "tweet": e.get("tweet", "") if e["status"] == "active" else ""})
     feed = {"schema_version": 1, "generated_at": index.get("generated_at"),
             "bundle": raw_base + index["bundle"] if index.get("bundle") else "", "reports": rows}
@@ -771,6 +780,7 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
     rules = load_rules(atari)
     ready = load_ready_rules(atari)
     trails = load_trails(atari)
+    cards = evidence_cards.load_evidence(atari)
     today = now.strftime("%Y-%m-%d")
     stats = {"published": 0, "updated": 0, "withdrawn": 0, "unchanged": 0, "held": 0}
 
@@ -821,6 +831,7 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
                                                review.get("by", ""), "blog" if review.get("blog") else "", exports, PACKAGE_VERSION, site_url, repo, branch,
                                                json.dumps(yara_rules, sort_keys=True),
                                                json.dumps(trails.get(fid) or [], sort_keys=True),
+                                               json.dumps(cards.get(fid) or [], sort_keys=True),
                                                ]).encode()).hexdigest()[:16]
         if not is_new and entry.get("fingerprint") == fingerprint:
             stats["unchanged"] += 1
@@ -832,6 +843,8 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
             problems = release_problems(f, iocs, stix.read_text(encoding="utf-8") if stix.is_file() else "")
             trail, trail_problems = public_trail(trails.get(fid))
             problems += trail_problems
+            pictures, picture_problems = evidence_cards.public_cards(cards.get(fid), TRAIL_LEAKS)
+            problems += picture_problems
             if problems:
                 print(f"::error::{fid} was not published: {'; '.join(problems)}.")
                 stats["held"] += 1
@@ -893,6 +906,27 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
             entry["trail"] = trail
         else:
             entry.pop("trail", None)
+        # Evidence pictures: drawn here from cards already checked above, one PNG each beside the report.
+        folder = out / f"{base}.evidence"
+        drawn: List[Dict[str, Any]] = []
+        if status == "active" and trail:
+            for pic in pictures:
+                rel = f"{base}.evidence/{pic['key']}.png"
+                (out / rel).parent.mkdir(parents=True, exist_ok=True)
+                data = evidence_cards.draw(pic)
+                if not (out / rel).is_file() or (out / rel).read_bytes() != data:
+                    (out / rel).write_bytes(data)
+                drawn.append({"file": rel, "alt": pic["alt"], "captions": pic["captions"]})
+        if folder.is_dir():
+            for old_png in folder.glob("*.png"):
+                if f"{base}.evidence/{old_png.name}" not in {d["file"] for d in drawn}:
+                    old_png.unlink()
+            if not any(folder.iterdir()):
+                folder.rmdir()
+        if drawn:
+            entry["evidence"] = drawn
+        else:
+            entry.pop("evidence", None)
         # The report and the post can be edited by hand in this repository. A file that no longer
         # matches what was last written here is the analyst's text and is left alone; deleting the
         # file brings the generated text back. A withdrawal always rewrites the report.

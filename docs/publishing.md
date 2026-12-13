@@ -63,6 +63,8 @@ When a finding is approved with "Approve + blog post" (`blog: true`), the publis
 
 When Atari has a research trail for a finding (`campaigns/feeds/trails.json`), the report and the blog post gain a "How we found this" section: a numbered, dated list of the steps that led to it, and `feed.json` carries the same list as `trail`. The publisher reads only each step's day, title and `public` sentence. Atari writes those sentences from fixed templates, with no handle, forum, account, victim or honeynet detail, and steps the analyst marked hidden are left out. A single step is not printed.
 
+Under the trail come the evidence pictures (`publisher/evidence.py`). Atari writes each one as data in `campaigns/feeds/evidence.json`: a title, a day, up to four numbered rows and a caption per row, built from counts, days and fixed words. The publisher checks every word (allowed characters, values that are a count, a day or a plain word, and the same leak patterns as the trail), then draws a 1,200-pixel PNG with a numbered box around each value and prints the captions as a numbered list under it. The picture is drawn from checked text, so nothing has to be read back out of it, and it carries no metadata. Files sit beside the report in `<report>.evidence/`, at most six; a card left out later has its file removed. A card that fails a check holds the report. `feed.json` carries them as `evidence` (url, alt text, captions). The workflow installs Pillow for this.
+
 The release check reads every sentence again before anything is written. A sentence that holds an email address, an onion address, a link, a handle, a host name, a network address, a wallet address, a key or a long hash holds the whole report back, and the run ends red with the step named.
 
 ## On the website

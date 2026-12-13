@@ -37,7 +37,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pyyaml
+      - run: pip install pyyaml pillow
       - name: Render reports
         # CTI_SITE_URL (repository variable, optional): where the website shows reports, such as
         # https://roninsec.org/cti. Links in the feed and the X post then point there, not at GitHub.
