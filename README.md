@@ -7,8 +7,12 @@ Every report is **TLP:CLEAR** and may be shared freely. Indicators are defanged 
 ## What is here
 
 - `reports/<year>/CTI-<year>-<nnnn>-<slug>.md`: the finished report (bottom line, key judgments, details, timeline, indicators, detection, recommended actions, sources).
-- Next to each report: the STIX 2.1 bundle (`.stix.json`) and, where available, Sigma (`.sigma.yml`), Suricata (`.suricata.rules`) and YARA (`.yar`) rules.
-- `index.json`: the machine-readable catalogue of every report.
+- Next to each report, under the same name:
+  - `.stix.json`: the STIX 2.1 bundle.
+  - `.iocs.csv` and `.iocs.json`: the indicators (the CSV is defanged; the JSON has both forms).
+  - `.yar`: YARA rules built on what is unique to the activity, published only when false positives are unlikely. Rules that merely list a finding's hashes, domains or addresses are not published as signatures; those values are in the indicator files.
+- `feed.json`: every report with its summary and direct links to each file, for a website to list.
+- `index.json`: the publisher's own catalogue.
 
 How reports get here is described in [docs/publishing.md](docs/publishing.md).
 
