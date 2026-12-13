@@ -405,3 +405,38 @@ def test_the_chosen_order_leads_the_list_without_touching_dates(tmp_path):
         "at-a: {verdict: confirmed}\nat-b: {verdict: confirmed}\nat-c: {verdict: confirmed}\n")
     publish.publish(atari, out, LATER)
     assert ids() == ["CTI-2026-0003", "CTI-2026-0002", "CTI-2026-0001"]
+
+
+def test_only_tlp_clear_is_published_and_a_later_marking_withdraws(tmp_path):
+    atari = make_atari(tmp_path, [finding("at-a"), finding("at-b")],
+                       "at-a: {verdict: confirmed, tlp: AMBER, blog: true}\nat-b: {verdict: confirmed, tlp: clear}\n")
+    out = tmp_path / "cti"
+    out.mkdir()
+    assert publish.publish(atari, out, NOW)["published"] == 1
+    assert list(json.loads((out / "index.json").read_text())["reports"]) == ["at-b"]
+    (atari / "campaigns" / "review.yml").write_text("at-a: {verdict: confirmed, tlp: AMBER}\nat-b: {verdict: confirmed, tlp: green}\n")
+    assert publish.publish(atari, out, LATER)["withdrawn"] == 1
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-b"]
+    assert entry["status"] == "withdrawn" and not list(out.glob("reports/*/*.iocs.*"))
+    assert "at-a" not in json.loads((out / "index.json").read_text())["reports"]
+
+
+def test_analyst_confidence_replaces_the_automated_score(tmp_path):
+    atari = make_atari(tmp_path, [finding("at-a")], "at-a: {verdict: confirmed, blog: true}\n")
+    out = tmp_path / "cti"
+    out.mkdir()
+    publish.publish(atari, out, NOW)
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    assert entry["confidence"] == "high"
+    (atari / "campaigns" / "review.yml").write_text("at-a: {verdict: confirmed, blog: true, confidence: 35}\n")
+    assert publish.publish(atari, out, LATER)["updated"] == 1
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    md = (out / entry["path"]).read_text()
+    assert entry["confidence"] == "low" and "Confidence: low" in md and "with low confidence" in md
+    assert "as assessed by the analyst (35/100). The automated score was 72/100." in md
+    assert "low confidence*" in (out / entry["post"]).read_text() and "Low confidence" in entry["tweet"]
+    assert json.loads((out / "feed.json").read_text())["reports"][0]["confidence"] == "low"
+    # Out-of-range or non-numeric values are ignored.
+    (atari / "campaigns" / "review.yml").write_text("at-a: {verdict: confirmed, blog: true, confidence: 400}\n")
+    publish.publish(atari, out, LATER)
+    assert json.loads((out / "index.json").read_text())["reports"]["at-a"]["confidence"] == "high"
