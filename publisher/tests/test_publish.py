@@ -504,3 +504,60 @@ def test_a_trail_that_carries_anything_identifying_holds_the_report(tmp_path):
         assert stats["held"] == 1 and stats["published"] == 1, bad
         assert list(json.loads((out / "index.json").read_text())["reports"]) == ["at-b"]
     assert publish.public_trail(TRAIL[:2])[1] == []
+
+
+CARDS = [
+    {"key": "card-kusa", "title": "Dark-web check", "day": "2026-12-12", "hidden": False, "alt": "x",
+     "rows": [{"n": 1, "label": "Mentions", "value": "4"}, {"n": 2, "label": "Sources", "value": "2 forums"},
+              {"n": 3, "label": "First seen", "value": "2026-12-01"}],
+     "captions": [{"n": 1, "text": "Times the indicators appeared in collected posts"},
+                  {"n": 2, "text": "Separate places they appeared, by kind; names are left out on purpose"},
+                  {"n": 3, "text": "The earliest post that mentioned them"}]},
+    {"key": "card-shikoro", "title": "Malware analysis", "day": "2026-12-13", "hidden": True, "alt": "y",
+     "rows": [{"n": 1, "label": "Family", "value": "Lumma"}], "captions": [{"n": 1, "text": "The family"}]},
+]
+
+
+def with_cards(atari, cards):
+    (atari / "campaigns" / "feeds" / "evidence.json").write_text(json.dumps(cards))
+
+
+def test_evidence_pictures_are_drawn_checked_and_captioned(tmp_path):
+    from PIL import Image
+
+    atari = make_atari(tmp_path, [finding("at-a")], "at-a: {verdict: confirmed, blog: true}\n")
+    with_trails(atari, {"at-a": TRAIL})
+    with_cards(atari, {"at-a": CARDS})
+    out = tmp_path / "cti"
+    out.mkdir()
+    assert publish.publish(atari, out, NOW)["published"] == 1
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    assert [p["file"] for p in entry["evidence"]] == [entry["path"][:-3] + ".evidence/card-kusa.png"]
+    png = out / entry["evidence"][0]["file"]
+    img = Image.open(png)
+    assert img.size[0] == 1200 and img.format == "PNG" and not img.info.get("exif") and not getattr(img, "text", {})
+    assert png.stat().st_size < 200_000
+    md = (out / entry["path"]).read_text()
+    assert f"![Dark-web check: Mentions 4; Sources 2 forums; First seen 2026-12-01.](https://raw.githubusercontent.com/R0N1N9/cti/main/{entry['evidence'][0]['file']})" in md
+    assert "2. Separate places they appeared, by kind; names are left out on purpose" in md
+    assert "card-kusa.png" in (out / entry["post"]).read_text()
+    assert json.loads((out / "feed.json").read_text())["reports"][0]["evidence"][0]["url"].endswith("card-kusa.png")
+    assert "Lumma" not in md  # the hidden card stays out
+    # Leaving the card out later removes the picture file too.
+    with_cards(atari, {"at-a": [dict(CARDS[0], hidden=True)]})
+    assert publish.publish(atari, out, LATER)["updated"] == 1
+    assert not png.exists() and "evidence" not in json.loads((out / "index.json").read_text())["reports"]["at-a"]
+
+
+def test_a_card_with_anything_identifying_holds_the_report(tmp_path):
+    bad_rows = [{"n": 1, "label": "Seller", "value": "xX_seller_Xx"}, {"n": 1, "label": "Forum", "value": "exploit.in"},
+                {"n": 1, "label": "Address", "value": "203.0.113.7"}, {"n": 1, "label": "Mentions", "value": "4 <b>"}]
+    for i, row in enumerate(bad_rows):
+        root = tmp_path / str(i)
+        root.mkdir()
+        atari = make_atari(root, [finding("at-a")], "at-a: {verdict: confirmed}\n")
+        with_trails(atari, {"at-a": TRAIL})
+        with_cards(atari, {"at-a": [dict(CARDS[0], rows=[row], captions=[{"n": 1, "text": "Caption"}])]})
+        out = root / "cti"
+        out.mkdir()
+        assert publish.publish(atari, out, NOW)["held"] == 1, row
