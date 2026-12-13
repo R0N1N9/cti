@@ -37,6 +37,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # Tesseract reads the text back out of tool screenshots before release (publisher/evidence.py).
+      - run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr
       - run: pip install pyyaml pillow
       - name: Render reports
         # CTI_SITE_URL (repository variable, optional): where the website shows reports, such as

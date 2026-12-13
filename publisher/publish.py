@@ -832,6 +832,7 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
                                                json.dumps(yara_rules, sort_keys=True),
                                                json.dumps(trails.get(fid) or [], sort_keys=True),
                                                json.dumps(cards.get(fid) or [], sort_keys=True),
+                                               evidence_cards.shot_digest(atari, cards.get(fid)),
                                                ]).encode()).hexdigest()[:16]
         if not is_new and entry.get("fingerprint") == fingerprint:
             stats["unchanged"] += 1
@@ -845,6 +846,10 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
             problems += trail_problems
             pictures, picture_problems = evidence_cards.public_cards(cards.get(fid), TRAIL_LEAKS)
             problems += picture_problems
+            if trail and not problems:  # screenshots are read back only for a report that will carry them
+                shots, shot_problems = evidence_cards.public_shots(cards.get(fid), atari, iocs)
+                problems += shot_problems
+                pictures = sorted(pictures + shots, key=lambda p: p["order"])[:evidence_cards.MAX_CARDS]
             if problems:
                 print(f"::error::{fid} was not published: {'; '.join(problems)}.")
                 stats["held"] += 1
@@ -913,7 +918,7 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
             for pic in pictures:
                 rel = f"{base}.evidence/{pic['key']}.png"
                 (out / rel).parent.mkdir(parents=True, exist_ok=True)
-                data = evidence_cards.draw(pic)
+                data = pic["png"] if pic["kind"] == "shot" else evidence_cards.draw(pic)
                 if not (out / rel).is_file() or (out / rel).read_bytes() != data:
                     (out / rel).write_bytes(data)
                 drawn.append({"file": rel, "alt": pic["alt"], "captions": pic["captions"]})
