@@ -4,8 +4,8 @@ Reports in this repo are produced from findings of [Atari](https://github.com/R0
 
 ## Publish a finding
 
-1. Read the finding on the Atari site or in `campaigns/reports/` of the Atari repo.
-2. In the Atari repo, add it to `campaigns/review.yml` and commit:
+1. Read the finding on the Atari site.
+2. Press **Approve** on it (waiting list, daily digest or the finding's page) and submit the GitHub form it opens. That writes the entry below into `campaigns/review.yml` of the Atari repo for you. You can also add it by hand and commit:
 
    ```yaml
    at-actor-kotik:
@@ -16,7 +16,7 @@ Reports in this repo are produced from findings of [Atari](https://github.com/R0
 
 3. Within the hour, the **Publish Atari finished intel** workflow here renders it as `CTI-<year>-<nnnn>` and commits it. Run the workflow by hand from the Actions tab to publish at once.
 
-`watching` and `dismissed` findings are never published. To confirm a finding in Atari without publishing it, add `publish: false`.
+`watching` and `dismissed` findings are never published. Add `blog: true` (the **Approve + blog post** button does) to have the website also show the report as a journal entry; it is carried as `blog` in `feed.json`. To confirm a finding in Atari without publishing it, add `publish: false`.
 
 ## What is published for each finding
 
