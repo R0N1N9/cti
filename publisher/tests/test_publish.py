@@ -440,3 +440,67 @@ def test_analyst_confidence_replaces_the_automated_score(tmp_path):
     (atari / "campaigns" / "review.yml").write_text("at-a: {verdict: confirmed, blog: true, confidence: 400}\n")
     publish.publish(atari, out, LATER)
     assert json.loads((out / "index.json").read_text())["reports"]["at-a"]["confidence"] == "high"
+
+
+TRAIL = [
+    {"key": "collected", "day": "2026-12-10", "title": "First seen", "public": "First seen in public threat feeds (2 independent sources).",
+     "private": "3 indicators from tweetfeed, seller xX_seller_Xx on exploit.in", "hidden": False},
+    {"key": "research-kaginawa", "day": "2026-12-11", "title": "Infrastructure pivot",
+     "public": "An infrastructure pivot found 2 related indicators through certificate records.", "private": "sibling.example", "hidden": False},
+    {"key": "research-kusa", "day": "2026-12-12", "title": "Dark-web check",
+     "public": "A dark-web check found mentions on 1 dark-web forum, first seen 2026-12-01.", "private": "handle kept private", "hidden": True},
+]
+
+
+def with_trails(atari, trails):
+    (atari / "campaigns" / "feeds" / "trails.json").write_text(json.dumps(trails))
+
+
+def test_research_trail_is_printed_without_private_or_hidden_steps(tmp_path):
+    atari = make_atari(tmp_path, [finding("at-a")], "at-a: {verdict: confirmed, blog: true}\n")
+    with_trails(atari, {"at-a": TRAIL})
+    out = tmp_path / "cti"
+    out.mkdir()
+    assert publish.publish(atari, out, NOW)["published"] == 1
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    md = (out / entry["path"]).read_text()
+    assert "## How we found this" in md
+    assert "1. **2026-12-10** First seen in public threat feeds (2 independent sources)." in md
+    assert "2. **2026-12-11** An infrastructure pivot found 2 related indicators through certificate records." in md
+    everything = md + (out / entry["post"]).read_text() + (out / "feed.json").read_text() + (out / "index.json").read_text()
+    for private in ("xX_seller_Xx", "exploit.in", "sibling.example", "dark-web forum", "handle kept private", "tweetfeed"):
+        assert private not in everything, private
+    assert "## How we found this" in (out / entry["post"]).read_text()
+    row = json.loads((out / "feed.json").read_text())["reports"][0]
+    assert row["trail"] == [{"day": "2026-12-10", "title": "First seen", "text": TRAIL[0]["public"]},
+                            {"day": "2026-12-11", "title": "Infrastructure pivot", "text": TRAIL[1]["public"]}]
+    # Showing the hidden step again changes the report on the next run.
+    with_trails(atari, {"at-a": [dict(s, hidden=False) for s in TRAIL]})
+    assert publish.publish(atari, out, LATER)["updated"] == 1
+    assert "3. **2026-12-12** A dark-web check" in (out / entry["path"]).read_text()
+
+
+def test_one_step_is_not_a_trail_and_no_file_means_no_section(tmp_path):
+    atari = make_atari(tmp_path, [finding("at-a"), finding("at-b")], "at-a: {verdict: confirmed}\nat-b: {verdict: confirmed}\n")
+    with_trails(atari, {"at-a": TRAIL[:1]})
+    out = tmp_path / "cti"
+    out.mkdir()
+    assert publish.publish(atari, out, NOW)["published"] == 2
+    index = json.loads((out / "index.json").read_text())["reports"]
+    assert all("trail" not in e and "How we found this" not in (out / e["path"]).read_text() for e in index.values())
+
+
+def test_a_trail_that_carries_anything_identifying_holds_the_report(tmp_path):
+    for bad in ("Seen on exploit[.]in by a seller.", "Posted by @seller99 last week.", "Contact seller@example.org for access.",
+                "Hosted at 203.0.113.7 since May.", "See http://abcdefghijklmnop.onion for the listing.",
+                "Sample d41d8cd98f00b204e9800998ecf8427e matched.", "Token ghp_abcdefghijklmnopqrstuvwx found."):
+        root = tmp_path / str(abs(hash(bad)))
+        root.mkdir()
+        atari = make_atari(root, [finding("at-a"), finding("at-b")], "at-a: {verdict: confirmed}\nat-b: {verdict: confirmed}\n")
+        with_trails(atari, {"at-a": [TRAIL[0], dict(TRAIL[1], public=bad)], "at-b": TRAIL[:2]})
+        out = root / "cti"
+        out.mkdir()
+        stats = publish.publish(atari, out, NOW)
+        assert stats["held"] == 1 and stats["published"] == 1, bad
+        assert list(json.loads((out / "index.json").read_text())["reports"]) == ["at-b"]
+    assert publish.public_trail(TRAIL[:2])[1] == []

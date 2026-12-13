@@ -56,7 +56,7 @@ MAX_INDICATORS = 50
 RETIRED_RULE_FILES = ("sigma.yml", "suricata.rules")
 CTI_REPO = "R0N1N9/cti"
 # Bump to re-render every published report after a change to what the publisher writes.
-PACKAGE_VERSION = "5"
+PACKAGE_VERSION = "6"
 # Sources whose data is first-party (the honeynet, the sandbox) and must never be published; the same
 # names as Atari's backend/connectors/intake.py.
 PRIVATE_PROVIDERS = frozenset({"wana", "vivi"})
@@ -516,6 +516,11 @@ def render(f: Dict[str, Any], review: Dict[str, Any], entry: Dict[str, Any],
 
     gates = f.get("verification", {}).get("gates", [])
     passed = sum(1 for g in gates if g.get("passed"))
+    if entry.get("trail") and status == "active":
+        L += ["## How we found this", "",
+              "The steps that led to this report, in order. Names of people, forums and accounts are left out on purpose.", ""]
+        L += trail_lines(entry["trail"]) + [""]
+
     L += ["## Handling and provenance", "",
           "- **TLP:CLEAR:** may be shared without restriction.",
           f"- Produced from Atari finding [{f.get('handle') or fid}]({ATARI_BLOB}/campaigns/reports/{fid}.md), "
@@ -527,6 +532,61 @@ def render(f: Dict[str, Any], review: Dict[str, Any], entry: Dict[str, Any],
 
 
 # --------------------------------------------------------------------------- release check
+
+# What must never appear in a published research trail, whatever wrote it. Atari builds the public
+# sentences from fixed templates, so a hit here means something upstream went wrong: the report is held.
+TRAIL_LEAKS = (
+    ("an email address", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}")),
+    ("an onion address", re.compile(r"\b[a-z2-7]{16,56}\.onion\b|\.onion\b", re.I)),
+    ("a link", re.compile(r"\b(?:https?|hxxps?|ftp)://", re.I)),
+    ("a handle", re.compile(r"(?<![\w.])@[A-Za-z0-9_]{2,}")),
+    ("a private or loopback address", re.compile(r"\b(?:10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|127\.\d+\.\d+\.\d+)\b")),
+    ("a wallet address", re.compile(r"\b(?:bc1[a-z0-9]{20,}|[13][a-km-zA-HJ-NP-Z1-9]{25,34}|0x[a-fA-F0-9]{40})\b")),
+    ("a key or token", re.compile(r"\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[abpr]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{20,})")),
+    ("a network address", re.compile(r"\b\d{1,3}(?:\.|\[\.\])\d{1,3}(?:\.|\[\.\])\d{1,3}(?:\.|\[\.\])\d{1,3}\b")),
+    ("a host name", re.compile(r"\b[A-Za-z0-9-]+(?:\.|\[\.\])[A-Za-z]{2,}\b")),
+    ("a long hash or secret", re.compile(r"\b[A-Fa-f0-9]{32,}\b")),
+)
+TRAIL_MAX_STEPS = 12
+TRAIL_MAX_TEXT = 300
+_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def load_trails(atari: Path) -> Dict[str, Any]:
+    """campaigns/feeds/trails.json from Atari: {finding id: [steps]}. Missing or unreadable means no trails."""
+    try:
+        data = json.loads((atari / "campaigns" / "feeds" / "trails.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def public_trail(steps: Any) -> Tuple[List[Dict[str, str]], List[str]]:
+    """(steps to print, problems). Only a step's day, title and `public` sentence are read; its private
+    wording and anything else on it are never looked at. Hidden steps are left out."""
+    rows: List[Dict[str, str]] = []
+    problems: List[str] = []
+    for step in steps if isinstance(steps, list) else []:
+        if not isinstance(step, dict) or step.get("hidden") or not isinstance(step.get("public"), str):
+            continue
+        text = " ".join(step["public"].split())
+        title = " ".join(str(step.get("title") or "").split())[:60]
+        day_ = str(step.get("day") or "")[:10]
+        if not text or len(text) > TRAIL_MAX_TEXT or not _DAY.match(day_):
+            problems.append(f"research trail step '{str(step.get('key'))[:40]}' is malformed")
+            continue
+        for what, pattern in TRAIL_LEAKS:
+            if pattern.search(text) or pattern.search(title):
+                problems.append(f"research trail step '{str(step.get('key'))[:40]}' contains {what}")
+        rows.append({"day": day_, "title": title, "text": text})
+    if len(rows) < 2:  # one step is not a trail
+        return [], problems
+    return rows[:TRAIL_MAX_STEPS], problems
+
+
+def trail_lines(trail: List[Dict[str, str]]) -> List[str]:
+    return [f"{n}. **{row['day']}** {md_cell(row['text'])}" for n, row in enumerate(trail, 1)]
+
 
 def _has_private_key(node: Any) -> bool:
     if isinstance(node, dict):
@@ -616,6 +676,8 @@ def render_post(f: Dict[str, Any], review: Dict[str, Any], entry: Dict[str, Any]
          "## What we found", ""] + [f"- {defang_text(k)}" for k in key_judgments(f)] + [""]
     if review.get("note"):
         L += [f"> {defang_text(review['note'])}", ""]
+    if entry.get("trail"):
+        L += ["## How we found this", ""] + trail_lines(entry["trail"]) + [""]
     L += ["## Why it matters", "", WHY_IT_MATTERS.get(f.get("kind", ""), WHY_IT_MATTERS["infrastructure"])]
     L += ["", "## How to detect it", ""]
     if iocs:
@@ -690,6 +752,7 @@ def write_feed(out: Path, index: Dict[str, Any], raw_base: str) -> None:
                      "files": {k: raw_base + v for k, v in e.get("files", {}).items()},
                      "blog": bool(e.get("blog")) and e["status"] == "active",
                      "post": raw_base + e["post"] if e.get("post") and e["status"] == "active" else "",
+                     "trail": e.get("trail", []) if e["status"] == "active" else [],
                      "tweet": e.get("tweet", "") if e["status"] == "active" else ""})
     feed = {"schema_version": 1, "generated_at": index.get("generated_at"),
             "bundle": raw_base + index["bundle"] if index.get("bundle") else "", "reports": rows}
@@ -707,6 +770,7 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
     reviews = load_reviews(atari / "campaigns" / "review.yml")
     rules = load_rules(atari)
     ready = load_ready_rules(atari)
+    trails = load_trails(atari)
     today = now.strftime("%Y-%m-%d")
     stats = {"published": 0, "updated": 0, "withdrawn": 0, "unchanged": 0, "held": 0}
 
@@ -756,6 +820,7 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
         fingerprint = hashlib.sha256("|".join([f.get("content_hash", ""), status, str(review.get("confidence")), review.get("note", ""),
                                                review.get("by", ""), "blog" if review.get("blog") else "", exports, PACKAGE_VERSION, site_url, repo, branch,
                                                json.dumps(yara_rules, sort_keys=True),
+                                               json.dumps(trails.get(fid) or [], sort_keys=True),
                                                ]).encode()).hexdigest()[:16]
         if not is_new and entry.get("fingerprint") == fingerprint:
             stats["unchanged"] += 1
@@ -765,6 +830,8 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
         if status == "active":
             # Nothing is written for a finding that fails the release check; what is already public stays as it is.
             problems = release_problems(f, iocs, stix.read_text(encoding="utf-8") if stix.is_file() else "")
+            trail, trail_problems = public_trail(trails.get(fid))
+            problems += trail_problems
             if problems:
                 print(f"::error::{fid} was not published: {'; '.join(problems)}.")
                 stats["held"] += 1
@@ -821,6 +888,11 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
         # Chosen by the analyst (`blog: true` in review.yml): the website shows this report as a journal entry.
         entry["blog"] = bool(review.get("blog")) and status == "active"
         entry["tweet"] = compose_tweet(f, entry, rule_files) if status == "active" else ""
+        # "How we found this": the public sentences of Atari's research trail, already checked above.
+        if status == "active" and trail:
+            entry["trail"] = trail
+        else:
+            entry.pop("trail", None)
         # The report and the post can be edited by hand in this repository. A file that no longer
         # matches what was last written here is the analyst's text and is left alone; deleting the
         # file brings the generated text back. A withdrawal always rewrites the report.
