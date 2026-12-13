@@ -59,7 +59,7 @@ CTI_REPO = "R0N1N9/cti"
 PACKAGE_VERSION = "5"
 # Sources whose data is first-party (the honeynet, the sandbox) and must never be published; the same
 # names as Atari's backend/connectors/intake.py.
-PRIVATE_PROVIDERS = frozenset({"wana", "vivi"})
+PRIVATE_PROVIDERS = frozenset({"wana", "shikoro", "vivi"})  # vivi: Shikoro's earlier name
 PRIVATE_KEYS = frozenset({"honeynet", "sandbox"})
 BUNDLE_PATH = "stix/all.stix.json"
 TWEET_LIMIT = 280
