@@ -229,9 +229,10 @@ def mark(png: bytes, boxes: List[Dict[str, int]]) -> bytes:
     for box in boxes:
         x0, y0, x1, y1 = box["x"], box["y"], box["x"] + box["w"], box["y"] + box["h"]
         d.rectangle([x0, y0, x1, y1], outline=ACCENT, width=4)
-        tag_top = y0 - 26 if y0 >= 26 else y1
-        d.rectangle([x0, tag_top, x0 + 28, tag_top + 26], fill=ACCENT)
-        d.text((x0 + 14, tag_top + 13), str(box["n"]), font=num, fill=BG, anchor="mm")
+        # The number sits just left of its box, so it never covers the box above or below.
+        tag_x = x0 - 28 if x0 >= 28 else x0
+        d.rectangle([tag_x, y0, tag_x + 28, y1], fill=ACCENT)
+        d.text((tag_x + 14, (y0 + y1) / 2), str(box["n"]), font=num, fill=BG, anchor="mm")
     buffer = io.BytesIO()
     img.save(buffer, format="PNG")
     return buffer.getvalue()

@@ -608,7 +608,7 @@ def test_screenshots_are_read_back_and_only_the_reports_indicators_may_show(tmp_
     assert files[1].endswith(".evidence/shot-shikoro-1.png")
     shot = Image.open(out / files[1])
     assert shot.size == (900, 210) and not getattr(shot, "text", {})
-    assert shot.getpixel((22, 40)) == (63, 210, 139)  # the box is drawn in
+    assert shot.getpixel((21, 40)) == (63, 210, 139)  # the box is drawn in
     assert "1. Server address in the configuration" in (out / entry["path"]).read_text()
 
     for lines, why in ((["C2 other-host.example port 443"], "other-host.example"), (["Contact seller@example.org"], "an email address"),
