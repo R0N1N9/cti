@@ -314,3 +314,94 @@ def test_blog_choice_writes_a_post_from_the_template(tmp_path):
     publish.publish(atari, out, LATER, site_url="https://site.example/cti")
     assert not (out / entry["post"]).exists()
     assert json.loads((out / "feed.json").read_text())["reports"][0]["post"] == ""
+
+
+def test_taking_a_report_back_withdraws_it_and_approving_again_restores_it(tmp_path):
+    atari = make_atari(tmp_path, [finding("at-a")], "at-a: {verdict: confirmed, blog: true}\n")
+    out = tmp_path / "cti"
+    out.mkdir()
+    publish.publish(atari, out, NOW)
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    assert (out / entry["post"]).exists() and (out / entry["files"]["iocs_csv"]).exists()
+
+    (atari / "campaigns" / "review.yml").write_text("at-a: {verdict: confirmed, publish: false}\n")
+    stats = publish.publish(atari, out, LATER)
+    assert stats["withdrawn"] == 1
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    assert entry["status"] == "withdrawn" and "post" not in entry and "iocs_csv" not in entry["files"]
+    md = (out / entry["path"]).read_text()
+    assert "took this report back" in md and "dismissed" not in md
+    row = json.loads((out / "feed.json").read_text())["reports"][0]
+    assert row["status"] == "withdrawn" and row["blog"] is False and row["post"] == "" and row["tweet"] == ""
+    assert not list(out.glob("reports/*/*.post.md")) and not list(out.glob("reports/*/*.iocs.*"))
+
+    (atari / "campaigns" / "review.yml").write_text("at-a: {verdict: confirmed}\n")
+    publish.publish(atari, out, LATER)
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    assert entry["status"] == "active" and entry["id"] == "CTI-2026-0001"
+    assert "Withdrawn" not in (out / entry["path"]).read_text()
+
+
+def test_removing_the_blog_choice_removes_the_post_and_keeps_the_report(tmp_path):
+    atari = make_atari(tmp_path, [finding("at-a")], "at-a: {verdict: confirmed, blog: true}\n")
+    out = tmp_path / "cti"
+    out.mkdir()
+    publish.publish(atari, out, NOW)
+    (atari / "campaigns" / "review.yml").write_text("at-a: {verdict: confirmed}\n")
+    publish.publish(atari, out, LATER)
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    assert entry["status"] == "active" and entry["blog"] is False and "post" not in entry
+    assert not list(out.glob("reports/*/*.post.md")) and (out / entry["path"]).exists()
+
+
+def test_hand_edits_survive_a_later_publish_until_the_file_is_deleted(tmp_path):
+    atari = make_atari(tmp_path, [finding("at-a")], "at-a: {verdict: confirmed, blog: true}\n")
+    out = tmp_path / "cti"
+    out.mkdir()
+    publish.publish(atari, out, NOW)
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    report, post = out / entry["path"], out / entry["post"]
+    post.write_text("# My own words\n")
+    report.write_text(report.read_text() + "\nA line I added.\n")
+
+    # The finding changes, so the publisher would normally write both files again.
+    (atari / "campaigns" / "findings" / "at-a.json").write_text(json.dumps(finding("at-a", content_hash="h2", summary="New summary.")))
+    assert publish.publish(atari, out, LATER)["updated"] == 1
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    assert post.read_text() == "# My own words\n" and "A line I added." in report.read_text()
+    assert entry["edited"] == ["post", "report"] and entry["summary"] == "New summary."
+
+    post.unlink()
+    (atari / "campaigns" / "findings" / "at-a.json").write_text(json.dumps(finding("at-a", content_hash="h3", summary="Newer summary.")))
+    publish.publish(atari, out, LATER)
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    assert "Newer summary." in post.read_text() and entry["edited"] == ["report"]
+
+    # A withdrawal always rewrites the report, edited or not.
+    (atari / "campaigns" / "review.yml").write_text("at-a: {verdict: confirmed, publish: false}\n")
+    publish.publish(atari, out, LATER)
+    assert "**Withdrawn.**" in report.read_text() and "A line I added." not in report.read_text()
+
+
+def test_the_chosen_order_leads_the_list_without_touching_dates(tmp_path):
+    atari = make_atari(tmp_path, [finding("at-a"), finding("at-b"), finding("at-c")],
+                       "at-a: {verdict: confirmed}\nat-b: {verdict: confirmed}\nat-c: {verdict: confirmed}\n")
+    out = tmp_path / "cti"
+    out.mkdir()
+    publish.publish(atari, out, NOW)
+    ids = lambda: [r["id"] for r in json.loads((out / "feed.json").read_text())["reports"]]  # noqa: E731
+    assert ids() == ["CTI-2026-0003", "CTI-2026-0002", "CTI-2026-0001"]
+
+    (atari / "campaigns" / "review.yml").write_text(
+        "at-a: {verdict: confirmed, order: 1}\nat-b: {verdict: confirmed}\nat-c: {verdict: confirmed, order: 2}\n")
+    stats = publish.publish(atari, out, LATER)
+    assert stats["unchanged"] == 3 and ids() == ["CTI-2026-0001", "CTI-2026-0003", "CTI-2026-0002"]
+    index = json.loads((out / "index.json").read_text())
+    assert index["reports"]["at-a"]["updated"] == "2026-12-12" and index["generated_at"].startswith("2026-12-14")
+    readme = (out / "README.md").read_text()
+    assert readme.index("CTI-2026-0001") < readme.index("CTI-2026-0003") < readme.index("CTI-2026-0002")
+
+    (atari / "campaigns" / "review.yml").write_text(
+        "at-a: {verdict: confirmed}\nat-b: {verdict: confirmed}\nat-c: {verdict: confirmed}\n")
+    publish.publish(atari, out, LATER)
+    assert ids() == ["CTI-2026-0003", "CTI-2026-0002", "CTI-2026-0001"]

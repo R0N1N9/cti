@@ -22,8 +22,10 @@ signatures: those values are in the indicator files.
 
 Only findings with `verdict: confirmed` are published. A confirmed finding can be
 held back with `publish: false`. A published report is never deleted: if the
-finding is later dismissed it is kept and marked withdrawn, and if Atari archives
-it the last version stays as it is.
+finding is later dismissed, or `publish: false` is set after it went out, it is kept
+and marked withdrawn, and if Atari archives it the last version stays as it is.
+A report or post edited by hand in this repository is not overwritten, and `order`
+in review.yml places a report in the public list (1 is the top).
 
 Usage: python publisher/publish.py --atari <path to atari checkout> [--out .]
            [--site-url https://example.org/cti] [--repo owner/name] [--branch main]
@@ -38,7 +40,7 @@ import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import yaml
 
@@ -52,7 +54,7 @@ MAX_INDICATORS = 50
 RETIRED_RULE_FILES = ("sigma.yml", "suricata.rules")
 CTI_REPO = "R0N1N9/cti"
 # Bump to re-render every published report after a change to what the publisher writes.
-PACKAGE_VERSION = "4"
+PACKAGE_VERSION = "5"
 # Sources whose data is first-party (the honeynet, the sandbox) and must never be published; the same
 # names as Atari's backend/connectors/intake.py.
 PRIVATE_PROVIDERS = frozenset({"wana", "vivi"})
@@ -93,6 +95,8 @@ def load_reviews(path: Path) -> Dict[str, Dict[str, Any]]:
             "by": str(row.get("by") or "").strip(),
             "publish": row.get("publish", True) is not False,
             "blog": row.get("blog") is True,
+            # Where the analyst placed the report in the public list: 1 is the top.
+            "order": row["order"] if type(row.get("order")) is int and row["order"] > 0 else None,
         }
     return out
 
@@ -411,9 +415,13 @@ def render(f: Dict[str, Any], review: Dict[str, Any], entry: Dict[str, Any],
              + (f" · Updated {entry['updated']}" if entry["updated"] != entry["published"] else ""))
     L.append("")
     if status == "withdrawn":
-        L += ["> **Withdrawn.** On later review the analyst dismissed the underlying finding"
-              + (f": {review['note'].rstrip('.')}." if review.get("note") else ".")
-              + " Kept for the record; do not act on it.", ""]
+        if review.get("verdict") == "dismissed":
+            L += ["> **Withdrawn.** On later review the analyst dismissed the underlying finding"
+                  + (f": {review['note'].rstrip('.')}." if review.get("note") else ".")
+                  + " Kept for the record; do not act on it.", ""]
+        else:
+            L += ["> **Withdrawn.** The analyst took this report back after it was published."
+                  " Kept for the record; do not act on it.", ""]
     L += ["## Bottom line", "", f.get("summary", ""), ""]
     if review.get("note") and status != "withdrawn":
         L += ["## Analyst comment", "", review["note"], ""]
@@ -620,6 +628,23 @@ def render_post(f: Dict[str, Any], review: Dict[str, Any], entry: Dict[str, Any]
 
 # --------------------------------------------------------------------------- index
 
+def list_order(e: Dict[str, Any]) -> Tuple[int, int, int]:
+    """Reports the analyst placed come first, in that order; the rest follow, newest first."""
+    year, num = (int(x) for x in e["id"].split("-")[1:3])
+    return (0, e["order"], 0) if type(e.get("order")) is int else (1, -year, -num)
+
+
+def hand_edited(path: Path, last_written: Optional[str]) -> bool:
+    if not last_written or not path.is_file():
+        return False
+    return hashlib.sha256(path.read_bytes()).hexdigest() != last_written
+
+
+def write_text(path: Path, text: str) -> str:
+    path.write_text(text, encoding="utf-8")
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def next_id(index: Dict[str, Any], year: str) -> str:
     nums = [int(e["id"].split("-")[-1]) for e in index["reports"].values() if e["id"].startswith(f"CTI-{year}-")]
     return f"CTI-{year}-{(max(nums) + 1) if nums else 1:04d}"
@@ -628,7 +653,7 @@ def next_id(index: Dict[str, Any], year: str) -> str:
 def write_readme(out: Path, index: Dict[str, Any]) -> None:
     readme = out / "README.md"
     text = readme.read_text(encoding="utf-8") if readme.exists() else "# CTI\n"
-    rows = sorted(index["reports"].values(), key=lambda e: e["id"], reverse=True)
+    rows = sorted(index["reports"].values(), key=list_order)
     table = ["| ID | Title | Type | Confidence | Status | Updated |", "| :--- | :--- | :--- | :--- | :--- | :--- |"]
     table += [f"| [{e['id']}]({e['path']}) | {md_cell(e['title'])} | {e['type']} | {e['confidence']} | "
               f"{e['status']} | {e['updated']} |" for e in rows]
@@ -645,7 +670,7 @@ def write_readme(out: Path, index: Dict[str, Any]) -> None:
 def write_feed(out: Path, index: Dict[str, Any], raw_base: str) -> None:
     """feed.json: what a website needs to list and show the reports without reading anything else."""
     rows = []
-    for fid, e in index["reports"].items():
+    for e in sorted(index["reports"].values(), key=list_order):
         rows.append({"id": e["id"], "title": e["title"], "type": e["type"], "confidence": e["confidence"],
                      "status": e["status"], "published": e["published"], "updated": e["updated"],
                      "summary": e.get("summary", ""), "tags": e.get("tags", []), "tlp": "CLEAR",
@@ -655,7 +680,6 @@ def write_feed(out: Path, index: Dict[str, Any], raw_base: str) -> None:
                      "blog": bool(e.get("blog")) and e["status"] == "active",
                      "post": raw_base + e["post"] if e.get("post") and e["status"] == "active" else "",
                      "tweet": e.get("tweet", "") if e["status"] == "active" else ""})
-    rows.sort(key=lambda r: r["id"], reverse=True)
     feed = {"schema_version": 1, "generated_at": index.get("generated_at"),
             "bundle": raw_base + index["bundle"] if index.get("bundle") else "", "reports": rows}
     (out / "feed.json").write_text(json.dumps(feed, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -675,6 +699,7 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
     today = now.strftime("%Y-%m-%d")
     stats = {"published": 0, "updated": 0, "withdrawn": 0, "unchanged": 0, "held": 0}
 
+    reordered = False
     targets = {fid for fid, r in reviews.items() if r["verdict"] == "confirmed" and r["publish"]}
     targets |= set(index["reports"])  # keep tracking what we already published
     for fid in sorted(targets):
@@ -689,13 +714,25 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
             if entry:
                 stats["unchanged"] += 1
             continue
-        status = "withdrawn" if review.get("verdict") == "dismissed" else "active"
+        # Withdrawn: the finding was dismissed, or the analyst took the published report back
+        # (`publish: false` on something already public).
+        status = "withdrawn" if review.get("verdict") == "dismissed" or (
+            entry is not None and review.get("publish") is False) else "active"
+        if entry is not None and entry.get("order") != review.get("order"):
+            # The place in the list is not part of the report's text: no re-render, no new date.
+            if review.get("order") is None:
+                entry.pop("order", None)
+            else:
+                entry["order"] = review["order"]
+            reordered = True
         if entry is None:
             year = now.strftime("%Y")
             cid = next_id(index, year)
             base = f"reports/{year}/{cid}-{slugify(f.get('labels', [''])[0] if f.get('kind') == 'actor' else f['title'])}"
             entry = {"id": cid, "published": today, "updated": today,
                      "path": base + ".md", "stix": base + ".stix.json"}
+            if review.get("order") is not None:
+                entry["order"] = review["order"]
             is_new = True
         else:
             is_new = False
@@ -771,20 +808,39 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
         # Chosen by the analyst (`blog: true` in review.yml): the website shows this report as a journal entry.
         entry["blog"] = bool(review.get("blog")) and status == "active"
         entry["tweet"] = compose_tweet(f, entry, rule_files) if status == "active" else ""
+        # The report and the post can be edited by hand in this repository. A file that no longer
+        # matches what was last written here is the analyst's text and is left alone; deleting the
+        # file brings the generated text back. A withdrawal always rewrites the report.
+        written: Dict[str, str] = dict(entry.get("written") or {})
+        kept: List[str] = []
         post_dst = out / f"{base}.post.md"
         if entry["blog"]:
-            post_dst.write_text(render_post(f, review, entry, iocs, yara_rules, raw_base), encoding="utf-8")
+            if hand_edited(post_dst, written.get("post")):
+                kept.append("post")
+            else:
+                written["post"] = write_text(post_dst, render_post(f, review, entry, iocs, yara_rules, raw_base))
             entry["post"] = f"{base}.post.md"
         else:
             entry.pop("post", None)
+            written.pop("post", None)
             if post_dst.exists():
                 post_dst.unlink()
-        md.write_text(render(f, review, {**entry, "raw_base": raw_base, "blob_base": blob_base},
-                             yara_rules, status, rule_files, yara), encoding="utf-8")
+        if status == "active" and hand_edited(md, written.get("report")):
+            kept.append("report")
+        else:
+            written["report"] = write_text(md, render(
+                f, review, {**entry, "raw_base": raw_base, "blob_base": blob_base},
+                yara_rules, status, rule_files, yara))
+        entry["written"] = written
+        if kept:
+            entry["edited"] = kept
+            print(f"{entry['id']}: kept the hand-edited {' and '.join(kept)}.")
+        else:
+            entry.pop("edited", None)
         index["reports"][fid] = entry
         stats["published" if is_new else "withdrawn" if status == "withdrawn" else "updated"] += 1
 
-    index["generated_at"] = now.strftime("%Y-%m-%dT%H:%M:%SZ") if any(
+    index["generated_at"] = now.strftime("%Y-%m-%dT%H:%M:%SZ") if reordered or any(
         stats[k] for k in ("published", "updated", "withdrawn")) else index.get("generated_at")
     write_bundle(out, index)
     index_path.write_text(json.dumps(index, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
