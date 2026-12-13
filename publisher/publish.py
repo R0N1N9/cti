@@ -598,9 +598,6 @@ def render_post(f: Dict[str, Any], review: Dict[str, Any], entry: Dict[str, Any]
     if review.get("note"):
         L += [f"> {defang_text(review['note'])}", ""]
     L += ["## Why it matters", "", WHY_IT_MATTERS.get(f.get("kind", ""), WHY_IT_MATTERS["infrastructure"])]
-    state = REPORTING.get((f.get("novelty") or {}).get("reporting_state", ""), "")
-    if state:
-        L += ["", f"{state} when we confirmed it."]
     L += ["", "## How to detect it", ""]
     if iocs:
         kinds: Dict[str, int] = {}
