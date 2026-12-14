@@ -12,6 +12,7 @@ analyst verdicts in campaigns/review.yml) and writes reports into this repo:
     feed.json                             the same catalogue for a website: summary,
                                           absolute links to every file, a ready post for X
     README.md                             the table between the INDEX markers
+    misp/                                 the active reports as a MISP feed (publisher/misp.py)
 
 Signatures: only YARA rules built on what is unique to the finding are shared, and only when
 false positives are unlikely. That means a rule an analyst saved for the finding, or the one
@@ -50,6 +51,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence as evidence_cards  # noqa: E402
+import misp  # noqa: E402
 
 ATARI_REPO = "https://github.com/R0N1N9/atari"
 ATARI_BLOB = f"{ATARI_REPO}/blob/main"
@@ -975,6 +977,8 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
     index_path.write_text(json.dumps(index, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
     write_readme(out, index)
     write_feed(out, index, raw_base)
+    # The MISP feed is built from the files just written, so it can never carry more than the reports.
+    misp.write_feed(out, index, now)
     return stats
 
 
