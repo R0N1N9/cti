@@ -1,6 +1,6 @@
 {
   "bundle": "stix/all.stix.json",
-  "generated_at": "2026-12-14T01:24:31Z",
+  "generated_at": "2026-12-14T16:28:08Z",
   "reports": {
     "at-cve-cve-2026-2699": {
       "blog": true,
@@ -8,7 +8,7 @@
       "files": {
         "stix": "reports/2026/CTI-2026-0002-cve-2026-2699-ear-vulnerability-in.stix.json"
       },
-      "fingerprint": "250e81bc13990d5c",
+      "fingerprint": "b18511c0b4617fdf",
       "handle": "CVE-2026-2699",
       "id": "CTI-2026-0002",
       "indicator_count": 0,
@@ -25,8 +25,8 @@
       "updated": "2026-12-14",
       "url": "https://roninsec.org/cti/?r=CTI-2026-0002",
       "written": {
-        "post": "dd106bfe323b6165387713653a30dbfa54630a808c18f5b4480f34d980b85ba9",
-        "report": "fa3e2b90af43e8d44f9fbca1a633af6153793e7000dbf1503920460507601af6"
+        "post": "0d645b6eac6e68756bb8dff83ba9b7069d21cae84cd9bed671ea098977522389",
+        "report": "001c8879da8fde0d27aa06887293f6b0359104e4bac7b49c1c747c69b7ed051b"
       }
     },
     "at-mal-2db73e90cf": {
@@ -38,7 +38,7 @@
         "stix": "reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.stix.json",
         "yara": "reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.yar"
       },
-      "fingerprint": "2b7d0e9301065000",
+      "fingerprint": "4a4c7ea2f0ade6cf",
       "handle": "AT-M-2DB73",
       "id": "CTI-2026-0001",
       "indicator_count": 3,
@@ -51,12 +51,29 @@
         "malware"
       ],
       "title": "Unattributed malware sample cluster of near-identical files (3 msi samples)",
-      "tweet": "CTI-2026-0001: Unattributed malware sample cluster of near-identical files (3 msi samples)\n\nHigh confidence. 3 IOCs. No public reporting found.\nSTIX 2.1 + IOCs + YARA: https://roninsec.org/cti/?r=CTI-2026-0001\n#CTI #threatintel #malware #YARA",
+      "trail": [
+        {
+          "day": "2026-12-07",
+          "text": "First seen in public threat feeds (1 independent source).",
+          "title": "First seen"
+        },
+        {
+          "day": "2026-12-12",
+          "text": "3 indicators were linked into one case through a shared property.",
+          "title": "Linked into one case"
+        },
+        {
+          "day": "2026-12-12",
+          "text": "Compared with 845 tracked publications: no public reporting found.",
+          "title": "Checked against public reporting"
+        }
+      ],
+      "tweet": "CTI-2026-0001: Unattributed malware sample cluster of near-identical files (3 msi samples)\n\nHigh confidence. 3 IOCs. No public reporting found. ATT&CK T1204.002.\nSTIX 2.1 + IOCs + YARA: https://roninsec.org/cti/?r=CTI-2026-0001\n#CTI #threatintel #malware #YARA",
       "type": "Malware",
       "updated": "2026-12-14",
       "url": "https://roninsec.org/cti/?r=CTI-2026-0001",
       "written": {
-        "report": "95e4f39404aafc39247049fb48ebfd791da431b747b071b0d97f6573dd6733ec"
+        "report": "20cf8a19cf50007090d165d9fcef1a19d0b04f35a7208bcbbe7304ca86f6a5af"
       }
     }
   },

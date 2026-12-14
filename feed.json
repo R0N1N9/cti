@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-14T01:24:31Z",
+  "generated_at": "2026-12-14T16:28:08Z",
   "bundle": "https://raw.githubusercontent.com/R0N1N9/cti/main/stix/all.stix.json",
   "reports": [
     {
@@ -50,9 +50,25 @@
       },
       "blog": false,
       "post": "",
-      "trail": [],
+      "trail": [
+        {
+          "day": "2026-12-07",
+          "title": "First seen",
+          "text": "First seen in public threat feeds (1 independent source)."
+        },
+        {
+          "day": "2026-12-12",
+          "title": "Linked into one case",
+          "text": "3 indicators were linked into one case through a shared property."
+        },
+        {
+          "day": "2026-12-12",
+          "title": "Checked against public reporting",
+          "text": "Compared with 845 tracked publications: no public reporting found."
+        }
+      ],
       "evidence": [],
-      "tweet": "CTI-2026-0001: Unattributed malware sample cluster of near-identical files (3 msi samples)\n\nHigh confidence. 3 IOCs. No public reporting found.\nSTIX 2.1 + IOCs + YARA: https://roninsec.org/cti/?r=CTI-2026-0001\n#CTI #threatintel #malware #YARA"
+      "tweet": "CTI-2026-0001: Unattributed malware sample cluster of near-identical files (3 msi samples)\n\nHigh confidence. 3 IOCs. No public reporting found. ATT&CK T1204.002.\nSTIX 2.1 + IOCs + YARA: https://roninsec.org/cti/?r=CTI-2026-0001\n#CTI #threatintel #malware #YARA"
     }
   ]
 }

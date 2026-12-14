@@ -1,7 +1,29 @@
 {
  "type": "bundle",
- "id": "bundle--5fda9107-641d-5ba8-bfd3-46f8811603f6",
+ "id": "bundle--b82fcc29-996b-52a4-9350-1df67dff8753",
  "objects": [
+  {
+   "created": "2026-12-12T03:45:17.000Z",
+   "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
+   "external_references": [
+    {
+     "external_id": "T1204.002",
+     "source_name": "mitre-attack",
+     "url": "https://attack.mitre.org/techniques/T1204/002/"
+    }
+   ],
+   "id": "attack-pattern--8aa4b054-07da-5068-aa6f-5e3a73ac3f80",
+   "kill_chain_phases": [
+    {
+     "kill_chain_name": "mitre-attack",
+     "phase_name": "execution"
+    }
+   ],
+   "modified": "2026-12-12T03:45:17.000Z",
+   "name": "T1204.002: Malicious File",
+   "spec_version": "2.1",
+   "type": "attack-pattern"
+  },
   {
    "created": "2026-12-12T02:32:21.000Z",
    "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
@@ -31,6 +53,9 @@
    "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
    "description": "2 signal type(s) point to exploitation of CVE-2026-2699 in Progress ShareFile Storage Zones Controller. It is not in CISA KEV and no tracked source mentions it. Novelty 75/100 (UNREPORTED); confidence 76/100.",
    "id": "grouping--4f5083ef-dc32-5326-8205-31488e8a4309",
+   "labels": [
+    "admiralty:B1"
+   ],
    "modified": "2026-12-12T02:32:21.000Z",
    "name": "CVE-2026-2699: CVE-2026-2699: EAR vulnerability in Progress ShareFile Storage Zones Controller (SZC)",
    "object_refs": [
@@ -41,15 +66,19 @@
    "type": "grouping"
   },
   {
-   "confidence": 85,
+   "confidence": 70,
    "context": "suspicious-activity",
    "created": "2026-12-12T03:45:17.000Z",
    "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
-   "description": "3 malware samples linked because 3 of them are near-identical files. No tracked publication covers them and no family name is attached. Novelty 85/100 (UNREPORTED); confidence 85/100.",
+   "description": "3 malware samples linked because 3 of them are near-identical files. No tracked publication covers them and no family name is attached. Novelty 78/100 (UNREPORTED); confidence 70/100.",
    "id": "grouping--ca778b9a-faa1-5b23-bc89-5dcf51367cb5",
+   "labels": [
+    "admiralty:B1"
+   ],
    "modified": "2026-12-12T03:45:17.000Z",
    "name": "AT-M-2DB73: Unattributed malware sample cluster of near-identical files (3 msi samples)",
    "object_refs": [
+    "attack-pattern--8aa4b054-07da-5068-aa6f-5e3a73ac3f80",
     "indicator--38768ae8-0361-5487-9343-65b5b4eaf2e2",
     "indicator--da65f0fe-544f-5976-8672-6c10634c6591",
     "indicator--459bd9f5-e282-525b-91bc-4920570b6d4d"
@@ -68,10 +97,10 @@
    "type": "identity"
   },
   {
-   "confidence": 85,
+   "confidence": 70,
    "created": "2026-12-08T21:59:09.000Z",
    "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
-   "description": "Sources: abuse.ch. Feed payload SHA-256: e4f4be4c22681f3ab768cd6560938b1ceed1718bd43a2d5d397cd75d5ad63469",
+   "description": "Sources: abuse.ch. Feed payload SHA-256: b154d206a2f1cf1060d831d7a20f94345675f8aa013d1992e64020fc31312496",
    "id": "indicator--38768ae8-0361-5487-9343-65b5b4eaf2e2",
    "indicator_types": [
     "anomalous-activity"
@@ -86,10 +115,10 @@
    "valid_from": "2026-12-08T21:59:09Z"
   },
   {
-   "confidence": 85,
+   "confidence": 70,
    "created": "2026-12-08T10:39:06.000Z",
    "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
-   "description": "Sources: abuse.ch. Feed payload SHA-256: e4f4be4c22681f3ab768cd6560938b1ceed1718bd43a2d5d397cd75d5ad63469",
+   "description": "Sources: abuse.ch. Feed payload SHA-256: b154d206a2f1cf1060d831d7a20f94345675f8aa013d1992e64020fc31312496",
    "id": "indicator--459bd9f5-e282-525b-91bc-4920570b6d4d",
    "indicator_types": [
     "anomalous-activity"
@@ -104,15 +133,15 @@
    "valid_from": "2026-12-08T10:39:06Z"
   },
   {
-   "confidence": 85,
+   "confidence": 70,
    "created": "2026-12-07T22:27:39.000Z",
    "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
-   "description": "Sources: abuse.ch, tweetfeed. Feed payload SHA-256: be1d6cc8632d441eedfe78e5277536e46c0cc204a8c4bba534951557216d11c3",
+   "description": "Sources: abuse.ch. Feed payload SHA-256: b154d206a2f1cf1060d831d7a20f94345675f8aa013d1992e64020fc31312496",
    "id": "indicator--da65f0fe-544f-5976-8672-6c10634c6591",
    "indicator_types": [
     "anomalous-activity"
    ],
-   "modified": "2026-12-07T22:29:13.000Z",
+   "modified": "2026-12-07T22:27:39.000Z",
    "name": "sha256: 2c1f70062b799d7ff682d896724cc5f71dbe8ed1a5e83162862df0ce5cabdff5",
    "pattern": "[file:hashes.'SHA-256' = '2c1f70062b799d7ff682d896724cc5f71dbe8ed1a5e83162862df0ce5cabdff5']",
    "pattern_type": "stix",
