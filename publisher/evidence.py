@@ -3,10 +3,13 @@
 Atari writes each card as data (campaigns/feeds/evidence.json there): a title, a day, up to four
 numbered rows and one caption per row. This module checks every word of a card before anything is
 drawn, then draws the picture: numbered boxes around each value, captions printed under the picture
-in the report. Because the picture is drawn from text that was already checked, there is nothing to
-read back out of the pixels and nothing to redact. The PNG carries no metadata.
+in the report. A drawn card comes only from checked text, so there is nothing to read back.
 
-A card that fails a check holds the whole report, the same as a research trail step.
+Tool screenshots (`kind: shot`) are different: their text is read back with Tesseract and every
+address or host name in it must be one of the report's own indicators (public_shots). Both kinds
+are re-encoded with no metadata.
+
+A card or screenshot that fails a check holds the whole report, the same as a research trail step.
 """
 
 from __future__ import annotations
@@ -42,7 +45,7 @@ def public_cards(cards: Any, leaks) -> Tuple[List[Dict[str, Any]], List[str]]:
     """(cards to draw, problems). Hidden cards are left out. `leaks` is the trail's (what, pattern) list."""
     out: List[Dict[str, Any]] = []
     problems: List[str] = []
-    for card in cards if isinstance(cards, list) else []:
+    for order, card in enumerate(cards if isinstance(cards, list) else []):
         if not isinstance(card, dict) or card.get("hidden") or card.get("kind") == "shot":
             continue
         key = str(card.get("key") or "")
@@ -74,7 +77,7 @@ def public_cards(cards: Any, leaks) -> Tuple[List[Dict[str, Any]], List[str]]:
                 problems.append(f"{name} contains {', '.join(hits)}")
                 continue
             alt = f"{title}: " + "; ".join(f"{r['label']} {r['value']}" for r in clean_rows) + "."
-            out.append({"key": key, "kind": "card", "order": cards.index(card), "title": title, "day": str(card.get("day") or ""), "rows": clean_rows,
+            out.append({"key": key, "kind": "card", "order": order, "title": title, "day": str(card.get("day") or ""), "rows": clean_rows,
                         "captions": clean_captions, "alt": alt})
     return out[:MAX_CARDS], problems
 
@@ -246,7 +249,7 @@ def public_shots(cards: Any, atari: Path, iocs: List[Dict[str, Any]], reader=rea
     problems: List[str] = []
     allowed = allowed_values(iocs)
     listed = cards if isinstance(cards, list) else []
-    for card in listed:
+    for order, card in enumerate(listed):
         if not isinstance(card, dict) or card.get("kind") != "shot" or card.get("hidden"):
             continue
         key, rel = str(card.get("key") or ""), str(card.get("file") or "")
@@ -289,7 +292,7 @@ def public_shots(cards: Any, atari: Path, iocs: List[Dict[str, Any]], reader=rea
             problems.append(f"{name} shows {'; '.join(hits)}")
             continue
         alt = f"Screenshot, {title}: " + "; ".join(f"{n}. {t}" for n, t in enumerate(texts, 1)) + "."
-        out.append({"key": key, "kind": "shot", "order": listed.index(card), "title": title, "alt": alt,
+        out.append({"key": key, "kind": "shot", "order": order, "title": title, "alt": alt,
                     "captions": texts, "png": mark(png, clean_boxes)})
     return out, problems
 

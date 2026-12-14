@@ -35,11 +35,13 @@ Usage: python publisher/publish.py --atari <path to atari checkout> [--out .]
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
-import uuid
+import io
 import json
 import re
 import sys
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -54,7 +56,6 @@ ATARI_BLOB = f"{ATARI_REPO}/blob/main"
 INDEX_START = "<!-- INDEX:START -->"
 INDEX_END = "<!-- INDEX:END -->"
 MAX_INDICATORS = 50
-# Atari per-finding rule exports -> suffix used next to the report.
 # Rule files earlier versions wrote next to a report. Indicator-list rules are no longer shared.
 RETIRED_RULE_FILES = ("sigma.yml", "suricata.rules")
 CTI_REPO = "R0N1N9/cti"
@@ -193,14 +194,12 @@ def load_ready_rules(atari: Path) -> Dict[str, Dict[str, Any]]:
     with its text from feeds/signature_drafts.json."""
     feeds = atari / "campaigns" / "feeds"
     try:
-        ready = json.loads((feeds / "autonomy.json").read_text(encoding="utf-8")).get("ready_rules") or {}
+        autonomy = json.loads((feeds / "autonomy.json").read_text(encoding="utf-8"))
+        ready = autonomy.get("ready_rules") or {}
+        tested = str(autonomy.get("generated_at") or "")[:10]
         drafts = json.loads((feeds / "signature_drafts.json").read_text(encoding="utf-8"))
     except (OSError, ValueError, AttributeError):
         return {}
-    try:
-        tested = str(json.loads((feeds / "autonomy.json").read_text(encoding="utf-8")).get("generated_at") or "")[:10]
-    except (OSError, ValueError, AttributeError):
-        tested = ""
     by_id = {d.get("id"): d for d in drafts if isinstance(d, dict)}
     out: Dict[str, Dict[str, Any]] = {}
     for fid, r in ready.items() if isinstance(ready, dict) else []:
@@ -625,6 +624,14 @@ def release_problems(f: Dict[str, Any], iocs: List[Dict[str, Any]], stix_text: s
     return problems
 
 
+def iocs_csv(iocs: List[Dict[str, Any]]) -> str:
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(["type", "indicator_defanged", "first_seen", "last_seen"])
+    w.writerows([r["type"], r["defanged"], r["first_seen"] or "", r["last_seen"] or ""] for r in iocs)
+    return buf.getvalue()
+
+
 def csv_rows(text: str) -> int:
     return max(0, len([ln for ln in text.splitlines() if ln.strip()]) - 1)
 
@@ -790,8 +797,6 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
     for fid in sorted(targets):
         review = reviews.get(fid, {})
         entry = index["reports"].get(fid)
-        if entry is None and fid not in reviews:
-            continue
         f = load_finding(atari, fid)
         if f is not None:
             f = {**f, "title": clean_title(f.get("title", fid))}
@@ -839,6 +844,8 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
             continue
         iocs = ioc_rows(f)
         stix = atari / "campaigns" / "stix" / f"{fid}.json"
+        trail: List[Dict[str, str]] = []
+        pictures: List[Dict[str, Any]] = []
         if status == "active":
             # Nothing is written for a finding that fails the release check; what is already public stays as it is.
             problems = release_problems(f, iocs, stix.read_text(encoding="utf-8") if stix.is_file() else "")
@@ -882,9 +889,7 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
             if csv_src.is_file() and csv_rows(exports) == len(iocs):
                 csv_dst.write_text(exports, encoding="utf-8")
             else:
-                csv_dst.write_text("type,indicator_defanged,first_seen,last_seen\n" + "".join(
-                    f"{r['type']},{json.dumps(r['defanged']) if ',' in r['defanged'] else r['defanged']},"
-                    f"{r['first_seen'] or ''},{r['last_seen'] or ''}\n" for r in iocs), encoding="utf-8")
+                csv_dst.write_text(iocs_csv(iocs), encoding="utf-8")
             json_dst.write_text(json.dumps({"report": entry["id"], "title": f["title"], "tlp": "CLEAR",
                                             "updated": entry["updated"], "indicators": iocs},
                                            indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -907,14 +912,14 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
         entry["blog"] = bool(review.get("blog")) and status == "active"
         entry["tweet"] = compose_tweet(f, entry, rule_files) if status == "active" else ""
         # "How we found this": the public sentences of Atari's research trail, already checked above.
-        if status == "active" and trail:
+        if trail:
             entry["trail"] = trail
         else:
             entry.pop("trail", None)
         # Evidence pictures: drawn here from cards already checked above, one PNG each beside the report.
         folder = out / f"{base}.evidence"
         drawn: List[Dict[str, Any]] = []
-        if status == "active" and trail:
+        if trail:
             for pic in pictures:
                 rel = f"{base}.evidence/{pic['key']}.png"
                 (out / rel).parent.mkdir(parents=True, exist_ok=True)

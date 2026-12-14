@@ -635,3 +635,10 @@ def test_screenshots_are_held_when_they_cannot_be_read(tmp_path):
     assert shots == [] and "could not be read back" in problems[0]
     bad = dict(with_shot(atari, ["x"]), file="../../etc/passwd")
     assert "malformed" in ev.public_shots([bad], atari, [], reader=lambda png: "")[1][0]
+
+
+def test_iocs_csv_quotes_commas_and_quotes():
+    import csv as _csv
+    rows = [{"type": "url", "defanged": 'hxxp://a[.]example/x,y"z', "first_seen": None, "last_seen": "2026-12-01"}]
+    text = publish.iocs_csv(rows)
+    assert list(_csv.reader(text.splitlines()))[1] == ["url", 'hxxp://a[.]example/x,y"z', "", "2026-12-01"]
