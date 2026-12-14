@@ -241,7 +241,8 @@ def mark(png: bytes, boxes: List[Dict[str, int]]) -> bytes:
     return buffer.getvalue()
 
 
-def public_shots(cards: Any, atari: Path, iocs: List[Dict[str, Any]], reader=read_text) -> Tuple[List[Dict[str, Any]], List[str]]:
+def public_shots(cards: Any, atari: Path, iocs: List[Dict[str, Any]], reader=read_text,
+                 protected=None) -> Tuple[List[Dict[str, Any]], List[str]]:
     """(screenshots ready to publish, problems). Hidden ones are left out; any problem holds the report."""
     from PIL import Image
 
@@ -288,6 +289,8 @@ def public_shots(cards: Any, atari: Path, iocs: List[Dict[str, Any]], reader=rea
             problems.append(f"{name} could not be read back (is Tesseract installed?), so it was not checked")
             continue
         hits = text_problems(text + "\n" + "\n".join(texts), allowed)
+        if protected and protected.find(text):  # the publisher's real identity, by number only
+            hits.append("a protected identifier from PROTECTED_IDENTIFIERS")
         if hits:
             problems.append(f"{name} shows {'; '.join(hits)}")
             continue

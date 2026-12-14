@@ -50,6 +50,13 @@ Before anything is written for a confirmed finding, the publisher checks it. A f
 
 - **Complete indicator list.** Every indicator of the finding must be publishable. If one has no value to write out, the finding is held, because the list would be silently incomplete. If Atari's own CSV export has fewer rows than the finding has indicators, the publisher writes the full list itself.
 - **Nothing first-party.** An indicator that names the honeynet or the sandbox as a source, or a STIX bundle carrying honeynet or sandbox detail, holds the finding.
+- **Nothing that identifies the publisher.** When the `PROTECTED_IDENTIFIERS` secret is set (your real names, personal emails, usernames, phones, places, employers, one per line), a finding whose text, review note, research trail, evidence captions, screenshot text, STIX bundle, YARA rules or indicator export carries one of them is held. Matching ignores case, spacing and punctuation (`Jane Q Doe` also catches `jane.q.doe`), and phones match on their digits. The log names the identifier by its number in your list, never the identifier itself, because Actions logs of a public repo are public. Fill the secret from Katana: Kemuridama > Identity > Separation > "Copy for the cti release check", then paste it in this repo's Settings > Secrets and variables > Actions as `PROTECTED_IDENTIFIERS`. The identifiers are never written into this repo.
+
+### Persona guard before every commit
+
+After the reports are rendered, `publisher/persona_guard.py --changed` reads every file the run wrote. A protected identifier in any of them, or a picture that still carries metadata (PNG text or EXIF chunks, JPEG EXIF, XMP or comments), fails the run before the commit, so nothing is pushed. To check what is already published as well, run the workflow by hand with **audit_all** ticked. Without the secret the run prints a warning and checks picture metadata only.
+
+Git history is not part of this check. Commits made through GitHub (merges, web edits) carry the name on your GitHub profile; Kemuridama's Separation check lists them.
 
 ### One bundle for everything
 

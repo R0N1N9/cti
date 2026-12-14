@@ -13,6 +13,11 @@ on:
     # Hourly; Atari's discovery cycle runs every 6 hours at :17.
     - cron: "50 * * * *"
   workflow_dispatch:
+    inputs:
+      audit_all:
+        description: "Also check every file already in the repo for protected identifiers and picture metadata"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -45,7 +50,16 @@ jobs:
         # https://roninsec.org/cti. Links in the feed and the X post then point there, not at GitHub.
         env:
           CTI_SITE_URL: ${{ vars.CTI_SITE_URL }}
+          PROTECTED_IDENTIFIERS: ${{ secrets.PROTECTED_IDENTIFIERS }}
         run: python publisher/publish.py --atari .atari --out . --site-url "$CTI_SITE_URL" --repo "$GITHUB_REPOSITORY" | tee result.txt
+      - name: Check for the publisher's real identity
+        # PROTECTED_IDENTIFIERS (secret, optional): the publisher's real names, emails, usernames, phones,
+        # places, one per line, copied from Katana's Kemuridama > Identity > Separation. Anything this run
+        # wrote that carries one, or a picture that still carries metadata, stops the run before the commit.
+        # The log names the file, line and identifier number, never the identifier.
+        env:
+          PROTECTED_IDENTIFIERS: ${{ secrets.PROTECTED_IDENTIFIERS }}
+        run: python publisher/persona_guard.py ${{ inputs.audit_all && '--all' || '--changed' }}
       - name: Commit
         run: |
           rm -rf .atari
