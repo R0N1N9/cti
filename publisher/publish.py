@@ -52,6 +52,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence as evidence_cards  # noqa: E402
 import misp  # noqa: E402
+import persona_guard  # noqa: E402
 
 ATARI_REPO = "https://github.com/R0N1N9/atari"
 ATARI_BLOB = f"{ATARI_REPO}/blob/main"
@@ -790,6 +791,8 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
     ready = load_ready_rules(atari)
     trails = load_trails(atari)
     cards = evidence_cards.load_evidence(atari)
+    # The publisher's real identifiers (PROTECTED_IDENTIFIERS secret): none of them may go out in a report.
+    protected = persona_guard.Matcher(persona_guard.load_terms())
     today = now.strftime("%Y-%m-%d")
     stats = {"published": 0, "updated": 0, "withdrawn": 0, "unchanged": 0, "held": 0}
 
@@ -855,8 +858,12 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
             problems += trail_problems
             pictures, picture_problems = evidence_cards.public_cards(cards.get(fid), TRAIL_LEAKS)
             problems += picture_problems
+            stix_text = stix.read_text(encoding="utf-8") if stix.is_file() else ""
+            problems += persona_guard.problems([json.dumps(f, ensure_ascii=False), json.dumps(review, ensure_ascii=False, default=str),
+                                                json.dumps(trail, ensure_ascii=False), json.dumps([c for c in cards.get(fid) or [] if isinstance(c, dict) and not c.get("hidden")], ensure_ascii=False),
+                                                stix_text, json.dumps(yara_rules, ensure_ascii=False), exports], protected)
             if trail and not problems:  # screenshots are read back only for a report that will carry them
-                shots, shot_problems = evidence_cards.public_shots(cards.get(fid), atari, iocs)
+                shots, shot_problems = evidence_cards.public_shots(cards.get(fid), atari, iocs, protected=protected)
                 problems += shot_problems
                 pictures = sorted(pictures + shots, key=lambda p: p["order"])[:evidence_cards.MAX_CARDS]
             if problems:
