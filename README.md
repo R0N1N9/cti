@@ -12,6 +12,7 @@ Every report is **TLP:CLEAR** and may be shared freely. Indicators are defanged 
   - `.iocs.csv` and `.iocs.json`: the indicators (the CSV is defanged; the JSON has both forms).
   - `.yar`: YARA rules built on what is unique to the activity, published only when false positives are unlikely. Rules that merely list a finding's hashes, domains or addresses are not published as signatures; those values are in the indicator files.
 - `feed.json`: every report with its summary and direct links to each file, for a website to list.
+- `misp/`: every active report as a MISP feed event (indicators, YARA, CVE, link and summary). Add it to MISP as a feed with the URL `https://raw.githubusercontent.com/R0N1N9/cti/main/misp`, source format "MISP Feed".
 - `index.json`: the publisher's own catalogue.
 
 How reports get here is described in [docs/publishing.md](docs/publishing.md).

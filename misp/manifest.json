@@ -1,0 +1,64 @@
+{
+ "8c275f25-7161-539e-95e7-5a634f3d7a8d": {
+  "Orgc": {
+   "name": "RoninSec",
+   "uuid": "1d87cfbd-72c8-54e1-84ad-987e32688ca8"
+  },
+  "Tag": [
+   {
+    "colour": "#ffffff",
+    "name": "tlp:clear"
+   },
+   {
+    "colour": "#ffb547",
+    "name": "roninsec:report=\"CTI-2026-0001\""
+   },
+   {
+    "colour": "#ffb547",
+    "name": "roninsec:type=\"Malware\""
+   },
+   {
+    "colour": "#ffb547",
+    "name": "roninsec:confidence=\"high\""
+   }
+  ],
+  "analysis": "2",
+  "date": "2026-12-13",
+  "info": "CTI-2026-0001: Unattributed malware sample cluster of near-identical files (3 msi samples)",
+  "publish_timestamp": "1797263004",
+  "published": true,
+  "threat_level_id": "2",
+  "timestamp": "1797263004"
+ },
+ "d00cac1e-e284-5168-8f47-4756fd9db49e": {
+  "Orgc": {
+   "name": "RoninSec",
+   "uuid": "1d87cfbd-72c8-54e1-84ad-987e32688ca8"
+  },
+  "Tag": [
+   {
+    "colour": "#ffffff",
+    "name": "tlp:clear"
+   },
+   {
+    "colour": "#ffb547",
+    "name": "roninsec:report=\"CTI-2026-0002\""
+   },
+   {
+    "colour": "#ffb547",
+    "name": "roninsec:type=\"Vulnerability exploitation\""
+   },
+   {
+    "colour": "#ffb547",
+    "name": "roninsec:confidence=\"high\""
+   }
+  ],
+  "analysis": "2",
+  "date": "2026-12-13",
+  "info": "CTI-2026-0002: CVE-2026-2699: EAR vulnerability in Progress ShareFile Storage Zones Controller (SZC)",
+  "publish_timestamp": "1797263004",
+  "published": true,
+  "threat_level_id": "2",
+  "timestamp": "1797263004"
+ }
+}

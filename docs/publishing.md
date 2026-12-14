@@ -75,6 +75,23 @@ The release check reads every sentence again before anything is written. A sente
 
 Once the site shows reports, set the repository variable `CTI_SITE_URL` here (Settings, Secrets and variables, Actions, Variables) to the page's address, such as `https://roninsec.org/cti`. From the next run, each report's `url` and the link in its X post read `<CTI_SITE_URL>/?r=<CTI id>`, which is how the page at roninsec.org/cti (`cti/index.html` in R0N1N9/roninsec) addresses one report. Without the variable they point at the report on GitHub.
 
+## MISP feed
+
+`misp/` holds the active reports in MISP's feed format, so another team's MISP (or OpenCTI's MISP feed connector) can subscribe to them:
+
+| File | Content |
+| :--- | :--- |
+| `manifest.json` | One row per event: uuid, title, date, timestamps and tags. |
+| `<uuid>.json` | One event per active report. Attributes: each indicator (sha256/md5/sha1, `ip-dst`, `domain`, `hostname`, `url`, with `to_ids` set), the shared YARA file as one `yara` attribute, the CVE for an exploitation report (`vulnerability`), the report's address (`link`) and its summary (`text`). Tags: `tlp:clear`, `roninsec:report`, `roninsec:type`, `roninsec:confidence`. |
+| `hashes.csv` | md5 of every attribute value and its event uuid, which MISP uses for fast lookups. |
+| `withdrawn.json` | uuids of events that left the feed, with the report id and day, and no values. Present only when there are any. |
+
+To subscribe in MISP: Sync Actions, Feeds, Add Feed; URL `https://raw.githubusercontent.com/R0N1N9/cti/main/misp`, source format **MISP Feed**, then enable it and fetch.
+
+`publisher/misp.py` builds the feed at the end of every publisher run, from `index.json` and the indicator and YARA files already written beside each report. It reads nothing from Atari, so it can only carry what the reports already carry, after the release check. A report that is held is not in it; a report that is withdrawn (dismissed, taken back with `publish: false`, or marked anything other than TLP:CLEAR) has its event removed and its uuid listed in `withdrawn.json`. MISP does not delete events it already pulled when they leave a feed, so a subscriber who wants withdrawals honoured deletes those uuids. Approving a report again puts the event back under the same uuid.
+
+Event and attribute uuids are derived from the report id and value, so they never change. An event's timestamp moves only when its content changes, which is what makes a subscribed MISP pull the new version; an unchanged run rewrites nothing. `python publisher/misp.py --out .` rebuilds the folder from `index.json` alone.
+
 ## Posting to X
 
 Nothing is posted automatically. The publisher writes a post of at most 280 characters (as X counts them) for each active report: its ID and title, up to two defanged indicators, confidence, what the package holds (YARA is named only when a rule was shared), the link and hashtags. It is in `feed.json` and `index.json` as `tweet`, and Atari shows it on the finding's page with a Copy button.

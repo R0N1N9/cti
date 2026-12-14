@@ -1,0 +1,70 @@
+{
+ "Event": {
+  "uuid": "d00cac1e-e284-5168-8f47-4756fd9db49e",
+  "info": "CTI-2026-0002: CVE-2026-2699: EAR vulnerability in Progress ShareFile Storage Zones Controller (SZC)",
+  "date": "2026-12-13",
+  "threat_level_id": "2",
+  "analysis": "2",
+  "distribution": "3",
+  "published": true,
+  "Orgc": {
+   "name": "RoninSec",
+   "uuid": "1d87cfbd-72c8-54e1-84ad-987e32688ca8"
+  },
+  "Tag": [
+   {
+    "name": "tlp:clear",
+    "colour": "#ffffff"
+   },
+   {
+    "name": "roninsec:report=\"CTI-2026-0002\"",
+    "colour": "#ffb547"
+   },
+   {
+    "name": "roninsec:type=\"Vulnerability exploitation\"",
+    "colour": "#ffb547"
+   },
+   {
+    "name": "roninsec:confidence=\"high\"",
+    "colour": "#ffb547"
+   }
+  ],
+  "Attribute": [
+   {
+    "uuid": "7017c5b1-a825-5332-b20c-d9c34e4c9475",
+    "type": "vulnerability",
+    "category": "External analysis",
+    "value": "CVE-2026-2699",
+    "to_ids": false,
+    "distribution": "5",
+    "comment": "",
+    "disable_correlation": false,
+    "timestamp": "1797263004"
+   },
+   {
+    "uuid": "eecb452f-574a-53fd-abf1-445d8f5772ea",
+    "type": "link",
+    "category": "External analysis",
+    "value": "https://roninsec.org/cti/?r=CTI-2026-0002",
+    "to_ids": false,
+    "distribution": "5",
+    "comment": "The finished report",
+    "disable_correlation": false,
+    "timestamp": "1797263004"
+   },
+   {
+    "uuid": "fe95fee5-3771-5696-ab68-dc6fc494b4df",
+    "type": "text",
+    "category": "Other",
+    "value": "2 signal type(s) point to exploitation of CVE-2026-2699 in Progress ShareFile Storage Zones Controller. It is not in CISA KEV and no tracked source mentions it.",
+    "to_ids": false,
+    "distribution": "5",
+    "comment": "Summary",
+    "disable_correlation": false,
+    "timestamp": "1797263004"
+   }
+  ],
+  "timestamp": "1797263004",
+  "publish_timestamp": "1797263004"
+ }
+}
