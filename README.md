@@ -17,6 +17,18 @@ Every report is **TLP:CLEAR** and may be shared freely. Indicators are defanged 
 
 How reports get here is described in [docs/publishing.md](docs/publishing.md).
 
+## On the website
+
+Reports are listed at [roninsec.org/cti](https://roninsec.org/cti/), each with its files and the full report.
+
+| | |
+| :---: | :---: |
+| <img src="docs/screenshots/cti.png" alt="The report list at roninsec.org/cti with the MISP subscribe box"> | <img src="docs/screenshots/cti-report.png" alt="One report on the website: metadata, TLP, file buttons, bottom line and key judgments"> |
+| The report list | One report |
+
+The pictures use a made-up demo feed (reports marked DEMO), not real reports. They are made by
+`scripts/screenshots.py --cti PATH` in the roninsec repo.
+
 ## Reports
 
 <!-- INDEX:START -->
