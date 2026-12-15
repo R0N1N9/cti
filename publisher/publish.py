@@ -30,6 +30,12 @@ way as `publish: false`, and `confidence` there replaces the automated score in 
 A report or post edited by hand in this repository is not overwritten, and `order`
 in review.yml places a report in the public list (1 is the top).
 
+Tiers: every report starts as a short **Flash** report. When the analyst finishes a full write-up
+in Atari (campaigns/writeups/<finding>.md: `tier: full`, status approved, no section left with
+`_To write:`), the same CTI ID grows into a **Full** report: the write-up becomes the report, the
+Flash text stays beside it as <CTI-id>-<slug>.flash.md, and the files (IOCs, STIX, YARA) are kept.
+A write-up that carries a key, token or private address, or a protected identifier, is held.
+
 Usage: python publisher/publish.py --atari <path to atari checkout> [--out .]
            [--site-url https://example.org/cti] [--repo owner/name] [--branch main]
 """
@@ -63,7 +69,7 @@ MAX_INDICATORS = 50
 RETIRED_RULE_FILES = ("sigma.yml", "suricata.rules")
 CTI_REPO = "R0N1N9/cti"
 # Bump to re-render every published report after a change to what the publisher writes.
-PACKAGE_VERSION = "7"
+PACKAGE_VERSION = "8"
 # Sources whose data is first-party (the honeynet, the sandbox) and must never be published; the same
 # names as Atari's backend/connectors/intake.py.
 PRIVATE_PROVIDERS = frozenset({"wana", "shikoro", "vivi"})  # vivi: Shikoro's earlier name
@@ -122,6 +128,90 @@ def load_finding(atari: Path, fid: str) -> Optional[Dict[str, Any]]:
         if p.is_file():
             return json.loads(p.read_text(encoding="utf-8"))
     return None
+
+
+# --------------------------------------------------------------------------- full reports
+
+WRITEUP_OPEN = "_To write:"
+ANALYST_MARKER = re.compile(r"[ \t]*<!--\s*analyst:[a-z-]+\s*-->[ \t]*\n?")
+# What a full write-up must never carry to the public, whatever the analyst typed: attacker secrets stay
+# private by default (the analyst publishes one only by masking it), and nothing from inside a network.
+WRITEUP_LEAKS = (
+    ("a key or token", re.compile(r"\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|"
+                                  r"AKIA[0-9A-Z]{16}|xox[abpr]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,})")),
+    ("a Telegram bot token", re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b")),
+    ("a private or loopback address", re.compile(r"\b(?:10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|"
+                                                r"172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|127\.\d+\.\d+\.\d+)\b")),
+    ("a private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+)
+
+
+def load_writeup(atari: Path, fid: str) -> Optional[Tuple[Dict[str, Any], str]]:
+    """The analyst's full write-up for a finding, as (front matter, body), or None."""
+    p = atari / "campaigns" / "writeups" / f"{fid}.md"
+    try:
+        text = p.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    m = re.match(r"^---\n(.*?)\n---\n?(.*)$", text, flags=re.S)
+    if not m:
+        return None
+    try:
+        meta = yaml.safe_load(m.group(1)) or {}
+    except yaml.YAMLError:
+        return None
+    return (meta, m.group(2)) if isinstance(meta, dict) else None
+
+
+def writeup_ready(meta: Dict[str, Any], body: str) -> bool:
+    """Approved, marked as the full tier, and no section left for the analyst to write."""
+    return (str(meta.get("tier", "")).lower() == "full"
+            and str(meta.get("status", "")).lower() in ("approved", "published")
+            and WRITEUP_OPEN not in body and bool(body.strip()))
+
+
+def writeup_body(body: str) -> str:
+    """The write-up as readers see it: analyst markers gone, its own title and banner left to the report."""
+    text = ANALYST_MARKER.sub("", body).strip()
+    lines = text.splitlines()
+    if lines and lines[0].startswith("# "):
+        lines = lines[1:]
+    while lines and (not lines[0].strip() or lines[0].startswith("**TLP:")):
+        lines = lines[1:]
+    return "\n".join(lines).strip()
+
+
+def writeup_problems(body: str) -> List[str]:
+    return [f"the full write-up carries {what}" for what, rx in WRITEUP_LEAKS if rx.search(body)]
+
+
+def render_full(flash: str, f: Dict[str, Any], review: Dict[str, Any], entry: Dict[str, Any], body: str) -> str:
+    """The Full report: the Flash report's front matter (plus `tier: full`), then the analyst's write-up."""
+    m = re.match(r"^---\n(.*?)\n---\n", flash, flags=re.S)
+    front = yaml.safe_load(m.group(1)) if m else {}
+    front["tier"] = "full"
+    front["full_since"] = entry.get("full_since", entry["updated"])
+    front["flash"] = Path(entry["path"][:-3] + ".flash.md").name
+    conf = front.get("confidence", "")
+    L = ["---", yaml.safe_dump(front, sort_keys=False, allow_unicode=True).strip(), "---", "",
+         f"# {entry['id']}: {f['title']}", "",
+         f"**TLP:CLEAR** · Full report · {front.get('type', '')} · Confidence: {conf} · Published {entry['published']}"
+         + (f" · Updated {entry['updated']}" if entry["updated"] != entry["published"] else ""), "",
+         f"> Updated to a full report on {front['full_since']}. The first, short report is kept as "
+         f"[{front['flash']}]({front['flash']}); the indicator, STIX and YARA files are the same.", "",
+         body, ""]
+    files: Dict[str, str] = entry.get("files", {})
+    if files and "## Detection" not in body:
+        blob = entry.get("blob_base", "")
+        L += ["## Files", ""] + [f"- {FILE_LABEL.get(k, k)}: [{Path(v).name}]({blob + v if blob else Path(v).name})"
+                                 for k, v in files.items()] + [""]
+    L += ["## Handling and provenance", "",
+          "- **TLP:CLEAR:** may be shared without restriction.",
+          f"- Written up from Atari finding {f.get('handle') or f['finding_id']}: the suite drafted the factual "
+          "sections from its own data and the analyst wrote and approved the judgements"
+          + (f" ({review['by']})." if review.get("by") else "."),
+          "- Attacker secrets are masked; indicators are leads for investigation, validate them before blocking.", ""]
+    return "\n".join(L)
 
 
 def load_rules(atari: Path) -> Dict[str, List[Dict[str, Any]]]:
@@ -745,7 +835,8 @@ def write_readme(out: Path, index: Dict[str, Any]) -> None:
     text = readme.read_text(encoding="utf-8") if readme.exists() else "# CTI\n"
     rows = sorted(index["reports"].values(), key=list_order)
     table = ["| ID | Title | Type | Confidence | Status | Updated |", "| :--- | :--- | :--- | :--- | :--- | :--- |"]
-    table += [f"| [{e['id']}]({e['path']}) | {md_cell(e['title'])} | {e['type']} | {e['confidence']} | "
+    table += [f"| [{e['id']}]({e['path']}) | {md_cell(e['title'])}{' (full report)' if e.get('tier') == 'full' else ''} | "
+              f"{e['type']} | {e['confidence']} | "
               f"{e['status']} | {e['updated']} |" for e in rows]
     if not rows:
         table = ["No reports published yet."]
@@ -772,7 +863,9 @@ def write_feed(out: Path, index: Dict[str, Any], raw_base: str) -> None:
                      "trail": e.get("trail", []) if e["status"] == "active" else [],
                      "evidence": [{"url": raw_base + p["file"], "alt": p["alt"], "captions": p["captions"]}
                                   for p in e.get("evidence", [])] if e["status"] == "active" else [],
-                     "tweet": e.get("tweet", "") if e["status"] == "active" else ""})
+                     "tweet": e.get("tweet", "") if e["status"] == "active" else "",
+                     "tier": e.get("tier", "flash"),
+                     "flash": raw_base + e["flash"] if e.get("flash") else ""})
     feed = {"schema_version": 1, "generated_at": index.get("generated_at"),
             "bundle": raw_base + index["bundle"] if index.get("bundle") else "", "reports": rows}
     (out / "feed.json").write_text(json.dumps(feed, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -837,12 +930,16 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
         csv_src = atari / "campaigns" / "exports" / f"{fid}.csv"
         exports = csv_src.read_text(encoding="utf-8") if csv_src.is_file() else ""
         yara_rules = shareable_yara(fid, rules.get(fid, []), ready)
+        # Full tier: only for a live report whose write-up is approved and complete.
+        writeup = load_writeup(atari, fid) if status == "active" else None
+        full = writeup_body(writeup[1]) if writeup and writeup_ready(*writeup) else ""
         fingerprint = hashlib.sha256("|".join([f.get("content_hash", ""), status, str(review.get("confidence")), review.get("note", ""),
                                                review.get("by", ""), "blog" if review.get("blog") else "", exports, PACKAGE_VERSION, site_url, repo, branch,
                                                json.dumps(yara_rules, sort_keys=True),
                                                json.dumps(trails.get(fid) or [], sort_keys=True),
                                                json.dumps(cards.get(fid) or [], sort_keys=True),
                                                evidence_cards.shot_digest(atari, cards.get(fid)),
+                                               hashlib.sha256(full.encode()).hexdigest() if full else "",
                                                ]).encode()).hexdigest()[:16]
         if not is_new and entry.get("fingerprint") == fingerprint:
             stats["unchanged"] += 1
@@ -862,6 +959,9 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
             problems += persona_guard.problems([json.dumps(f, ensure_ascii=False), json.dumps(review, ensure_ascii=False, default=str),
                                                 json.dumps(trail, ensure_ascii=False), json.dumps([c for c in cards.get(fid) or [] if isinstance(c, dict) and not c.get("hidden")], ensure_ascii=False),
                                                 stix_text, json.dumps(yara_rules, ensure_ascii=False), exports], protected)
+            if full:
+                problems += writeup_problems(full)
+                problems += persona_guard.problems([full], protected)
             if trail and not problems:  # screenshots are read back only for a report that will carry them
                 shots, shot_problems = evidence_cards.public_shots(cards.get(fid), atari, iocs, protected=protected)
                 problems += shot_problems
@@ -963,12 +1063,26 @@ def publish(atari: Path, out: Path, now: datetime, site_url: str = "", repo: str
             written.pop("post", None)
             if post_dst.exists():
                 post_dst.unlink()
+        flash_dst = out / f"{base}.flash.md"
+        flash = render(f, review, {**entry, "raw_base": raw_base, "blob_base": blob_base},
+                       yara_rules, status, rule_files, yara)
+        if full:
+            entry["tier"] = "full"
+            entry.setdefault("full_since", today)
+            entry["flash"] = f"{base}.flash.md"
+            flash_dst.write_text(flash, encoding="utf-8")
+            text = render_full(flash, f, review, {**entry, "blob_base": blob_base}, full)
+        else:
+            # Back to Flash (the write-up was reopened, or the report withdrawn): the short report is the report.
+            for key in ("tier", "full_since", "flash"):
+                entry.pop(key, None)
+            if flash_dst.exists():
+                flash_dst.unlink()
+            text = flash
         if status == "active" and hand_edited(md, written.get("report")):
             kept.append("report")
         else:
-            written["report"] = write_text(md, render(
-                f, review, {**entry, "raw_base": raw_base, "blob_base": blob_base},
-                yara_rules, status, rule_files, yara))
+            written["report"] = write_text(md, text)
         entry["written"] = written
         if kept:
             entry["edited"] = kept
