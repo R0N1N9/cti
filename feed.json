@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-14T16:28:08Z",
+  "generated_at": "2026-12-15T13:03:13Z",
   "bundle": "https://raw.githubusercontent.com/R0N1N9/cti/main/stix/all.stix.json",
   "reports": [
     {
@@ -10,7 +10,7 @@
       "confidence": "high",
       "status": "active",
       "published": "2026-12-13",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "summary": "2 signal type(s) point to exploitation of CVE-2026-2699 in Progress ShareFile Storage Zones Controller. It is not in CISA KEV and no tracked source mentions it.",
       "tags": [],
       "tlp": "CLEAR",
@@ -33,7 +33,7 @@
       "confidence": "high",
       "status": "active",
       "published": "2026-12-13",
-      "updated": "2026-12-14",
+      "updated": "2026-12-15",
       "summary": "3 malware samples linked because 3 of them are near-identical files. No tracked publication covers them and no family name is attached.",
       "tags": [
         "malware"
@@ -64,7 +64,7 @@
         {
           "day": "2026-12-12",
           "title": "Checked against public reporting",
-          "text": "Compared with 845 tracked publications: no public reporting found."
+          "text": "Compared with 914 tracked publications: no public reporting found."
         }
       ],
       "evidence": [],
