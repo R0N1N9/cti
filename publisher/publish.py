@@ -69,7 +69,7 @@ MAX_INDICATORS = 50
 RETIRED_RULE_FILES = ("sigma.yml", "suricata.rules")
 CTI_REPO = "R0N1N9/cti"
 # Bump to re-render every published report after a change to what the publisher writes.
-PACKAGE_VERSION = "8"
+PACKAGE_VERSION = "7"
 # Sources whose data is first-party (the honeynet, the sandbox) and must never be published; the same
 # names as Atari's backend/connectors/intake.py.
 PRIVATE_PROVIDERS = frozenset({"wana", "shikoro", "vivi"})  # vivi: Shikoro's earlier name
