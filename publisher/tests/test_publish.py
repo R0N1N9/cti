@@ -642,3 +642,94 @@ def test_iocs_csv_quotes_commas_and_quotes():
     rows = [{"type": "url", "defanged": 'hxxp://a[.]example/x,y"z', "first_seen": None, "last_seen": "2026-12-01"}]
     text = publish.iocs_csv(rows)
     assert list(_csv.reader(text.splitlines()))[1] == ["url", 'hxxp://a[.]example/x,y"z', "", "2026-12-01"]
+
+
+WRITEUP = """---
+finding: "at-a"
+handle: "AT-I-12345"
+tier: full
+status: {status}
+---
+
+# Test cluster
+
+**TLP:CLEAR** · Full report · Finding AT-I-12345
+
+## Bottom line
+
+<!-- analyst:bottom-line -->
+{bottom}
+
+## Infection chain
+
+Layers: PowerShell -EncodedCommand > Base64 > AES.
+
+## Detection
+
+- ATT&CK T1027.010
+"""
+
+
+def write_writeup(atari, status="approved", bottom="A small operator targets dating-app users."):
+    d = atari / "campaigns" / "writeups"
+    d.mkdir(exist_ok=True)
+    (d / "at-a.md").write_text(WRITEUP.format(status=status, bottom=bottom))
+
+
+def test_flash_grows_into_full_under_the_same_id(tmp_path):
+    atari = make_atari(tmp_path, [finding("at-a")], "at-a: {verdict: confirmed}\n")
+    out = tmp_path / "cti"
+    out.mkdir()
+    publish.publish(atari, out, NOW)
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    assert "tier" not in entry
+
+    # A draft, or an approved write-up with a section still to write, leaves the Flash report alone.
+    write_writeup(atari, status="draft")
+    assert publish.publish(atari, out, LATER)["unchanged"] == 1
+    write_writeup(atari, bottom="_To write: two or three sentences._")
+    assert publish.publish(atari, out, LATER)["unchanged"] == 1
+
+    write_writeup(atari)
+    assert publish.publish(atari, out, LATER)["updated"] == 1
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    assert entry["id"] == "CTI-2026-0001" and entry["tier"] == "full" and entry["full_since"] == "2026-12-14"
+    text = (out / entry["path"]).read_text()
+    assert "tier: full" in text and "Full report" in text
+    assert "A small operator targets dating-app users." in text and "analyst:" not in text
+    assert text.count("# CTI-2026-0001") == 1 and "\n# Test cluster" not in text
+    flash = (out / entry["flash"]).read_text()
+    assert "## Key judgments" in flash and "tier: full" not in flash
+    assert (out / entry["path"].replace(".md", ".iocs.csv")).is_file()
+    feed = json.loads((out / "feed.json").read_text())["reports"][0]
+    assert feed["tier"] == "full" and feed["flash"].endswith(".flash.md")
+    assert "(full report)" in (out / "README.md").read_text()
+    assert publish.publish(atari, out, LATER)["unchanged"] == 1
+
+    # Reopening the write-up puts the Flash report back.
+    write_writeup(atari, status="review")
+    publish.publish(atari, out, LATER)
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    assert "tier" not in entry and not (out / entry["path"].replace(".md", ".flash.md")).exists()
+    assert "tier: full" not in (out / entry["path"]).read_text()
+
+
+def test_a_write_up_carrying_a_secret_is_held(tmp_path):
+    atari = make_atari(tmp_path, [finding("at-a")], "at-a: {verdict: confirmed}\n")
+    out = tmp_path / "cti"
+    out.mkdir()
+    publish.publish(atari, out, NOW)
+    write_writeup(atari, bottom="The bot token is 1234567890:AAH" + "x" * 32 + ".")
+    assert publish.publish(atari, out, LATER)["held"] == 1
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    assert "tier" not in entry and "1234567890" not in (out / entry["path"]).read_text()
+
+
+def test_a_finished_write_up_publishes_full_straight_away(tmp_path):
+    atari = make_atari(tmp_path, [finding("at-a")], "at-a: {verdict: confirmed}\n")
+    write_writeup(atari)
+    out = tmp_path / "cti"
+    out.mkdir()
+    publish.publish(atari, out, NOW)
+    entry = json.loads((out / "index.json").read_text())["reports"]["at-a"]
+    assert entry["tier"] == "full" and entry["published"] == entry["full_since"]
