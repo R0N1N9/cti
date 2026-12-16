@@ -34,6 +34,6 @@ The pictures use a made-up demo feed (reports marked DEMO), not real reports. Th
 <!-- INDEX:START -->
 | ID | Title | Type | Confidence | Status | Updated |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [CTI-2026-0002](reports/2026/CTI-2026-0002-cve-2026-2699-ear-vulnerability-in.md) | CVE-2026-2699: EAR vulnerability in Progress ShareFile Storage Zones Controller (SZC) | Vulnerability exploitation | high | active | 2026-12-15 |
-| [CTI-2026-0001](reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.md) | Unattributed malware sample cluster of near-identical files (3 msi samples) | Malware | high | active | 2026-12-15 |
+| [CTI-2026-0002](reports/2026/CTI-2026-0002-cve-2026-2699-ear-vulnerability-in.md) | CVE-2026-2699: EAR vulnerability in Progress ShareFile Storage Zones Controller (SZC) | Vulnerability exploitation | high | active | 2026-12-16 |
+| [CTI-2026-0001](reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.md) | Unattributed malware sample cluster of near-identical files (3 msi samples) | Malware | high | active | 2026-12-16 |
 <!-- INDEX:END -->
