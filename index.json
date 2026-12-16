@@ -1,6 +1,6 @@
 {
   "bundle": "stix/all.stix.json",
-  "generated_at": "2026-12-16T17:38:55Z",
+  "generated_at": "2026-12-16T23:36:24Z",
   "reports": {
     "at-cve-cve-2026-2699": {
       "blog": true,
@@ -8,7 +8,7 @@
       "files": {
         "stix": "reports/2026/CTI-2026-0002-cve-2026-2699-ear-vulnerability-in.stix.json"
       },
-      "fingerprint": "a3ad2e6d5a6e9447",
+      "fingerprint": "5205b1548bd0882c",
       "handle": "CVE-2026-2699",
       "id": "CTI-2026-0002",
       "indicator_count": 0,
@@ -25,8 +25,8 @@
       "updated": "2026-12-16",
       "url": "https://roninsec.org/cti/?r=CTI-2026-0002",
       "written": {
-        "post": "1ec60f13cbb13e5b0ca7b0b6331c6d6966d1bc033e67fd62333a0703db0518e5",
-        "report": "4728bb295a166e6ceaeebd2eb9c93fb8bcd5830e22c18b85c952309380607929"
+        "post": "e75ab536acaa69eac75674ecba1d56bdc0d54aac0bb0c4669439bae70d0784f4",
+        "report": "5eadd82b9349f2a455d94d1a700fdf92fcf82bac9709dc18f028fd57cb4108e4"
       }
     },
     "at-mal-2db73e90cf": {
@@ -38,7 +38,7 @@
         "stix": "reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.stix.json",
         "yara": "reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.yar"
       },
-      "fingerprint": "21e07dac960188bc",
+      "fingerprint": "9619d9af5c709d5e",
       "handle": "AT-M-2DB73",
       "id": "CTI-2026-0001",
       "indicator_count": 3,
@@ -64,7 +64,7 @@
         },
         {
           "day": "2026-12-12",
-          "text": "Compared with 1,127 tracked publications: no public reporting found.",
+          "text": "Compared with 1,179 tracked publications: no public reporting found.",
           "title": "Checked against public reporting"
         }
       ],
@@ -73,7 +73,7 @@
       "updated": "2026-12-16",
       "url": "https://roninsec.org/cti/?r=CTI-2026-0001",
       "written": {
-        "report": "8b74eefc25e98380baf57b786d54b5ce90fda2fd368d2a37bc387883af50911c"
+        "report": "294cadb3d4f57f76e1981923229313a1c195e14d31d70936e84e294c0b1ab432"
       }
     }
   },
