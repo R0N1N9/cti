@@ -41,7 +41,7 @@
     "disable_correlation": false,
     "first_seen": "2026-12-08T21:59:09Z",
     "last_seen": "2026-12-08T21:59:09Z",
-    "timestamp": "1797403718"
+    "timestamp": "1797478450"
    },
    {
     "uuid": "50ced859-288d-5d19-89cb-0db748935f97",
@@ -54,7 +54,7 @@
     "disable_correlation": false,
     "first_seen": "2026-12-07T22:27:39Z",
     "last_seen": "2026-12-07T22:27:39Z",
-    "timestamp": "1797403718"
+    "timestamp": "1797478450"
    },
    {
     "uuid": "c87d2a0d-25db-57f0-900a-412defbabd24",
@@ -67,18 +67,18 @@
     "disable_correlation": false,
     "first_seen": "2026-12-08T10:39:06Z",
     "last_seen": "2026-12-08T10:39:06Z",
-    "timestamp": "1797403718"
+    "timestamp": "1797478450"
    },
    {
-    "uuid": "b3db6508-04da-525e-831e-39b0d9ca264f",
+    "uuid": "5788fd5a-059b-517c-881d-98850b050255",
     "type": "yara",
     "category": "Payload installation",
-    "value": "// Published by RoninSec from an analyst-confirmed finding. TLP:CLEAR.\n// Test against your own clean files before alerting or blocking on a match.\n\n// Test record\n//   Tested on 2026-12-16: matches 3 of 3 parsed samples of this finding (3 known) and no parsed sample of any unrelated finding.\n//   8 of its strings occur in no other finding and are absent from 14,742,182 strings taken from clean software.\n//   Unit tests: 3 case(s) that must match and 5 that must not; all pass.\n//   False-positive risk rated low. These are automated checks on public data, not a guarantee.\nrule Atari_AT_M_2DB73_cluster_strict {\n    meta:\n        description = \"Samples of Atari finding AT-M-2DB73\"\n        author = \"RoninSec, Atari (generated; passed automated false-positive gates)\"\n        date = \"2026-12-08\"\n        first_seen = \"2026-12-07\"\n        tlp = \"TLP:CLEAR\"\n        finding = \"at-mal-2db73e90cf\"\n        handle = \"AT-M-2DB73\"\n        variant = \"strict: Needs most of the unique strings at once. Fewest false positives; may miss a changed build.\"\n        fp_risk = \"low (estimate)\"\n        coverage = \"matches 3 of 3 parsed samples, cluster has 3\"\n        file_type = \"Windows Installer (MSI)\"\n        installer = \"subject: FactAuth; author: FactAu; built_with: Windows Installer XML Toolset (3.14.0.8606)\"\n        hash1 = \"09e4d4036597d7ee92289645814424b01a0098270c0e39dd1f95f1c8675b8759\"\n        hash2 = \"2c1f70062b799d7ff682d896724cc5f71dbe8ed1a5e83162862df0ce5cabdff5\"\n        hash3 = \"700ea5fe60889281272c453cf14323b16016215653f51292d6d08cb52acd7912\"\n    strings:\n        $u1 = \"Software\\\\FactAu\\\\FactAuth\" ascii\n        $u2 = \"http/cookies.pyc\" ascii\n        $u3 = \"\\\"[PYREFOLDER]pythonw.exe\\\" \\\"[SCRIPTFOLDER]start.py\\\"\" ascii\n        $u4 = \"NOT Installed AND NOT REMOVE\" ascii\n        $u5 = \"lu|%SM!ESj\" ascii\n        $u6 = \"%ubIzLj\" ascii\n        $u7 = \"'MN2%U$MH*O\" ascii\n        $u8 = \"/X X(X$X,X\\\"X*X&X.X!X)X%X-X#X+X'X/\" ascii\n    condition:\n        uint32(0) == 0xE011CFD0 and filesize < 28040KB and (\n            5 of ($u*)\n        )\n}",
+    "value": "// Published by RoninSec from an analyst-confirmed finding. TLP:CLEAR.\n// Test against your own clean files before alerting or blocking on a match.\n\n// Test record\n//   Tested on 2026-12-17: matches 3 of 3 parsed samples of this finding (3 known) and no parsed sample of any unrelated finding.\n//   8 of its strings occur in no other finding and are absent from 14,742,182 strings taken from clean software.\n//   Unit tests: 3 case(s) that must match and 5 that must not; all pass.\n//   False-positive risk rated low. These are automated checks on public data, not a guarantee.\nrule Atari_AT_M_2DB73_cluster_strict {\n    meta:\n        description = \"Samples of Atari finding AT-M-2DB73\"\n        author = \"RoninSec, Atari (generated; passed automated false-positive gates)\"\n        date = \"2026-12-08\"\n        first_seen = \"2026-12-07\"\n        tlp = \"TLP:CLEAR\"\n        finding = \"at-mal-2db73e90cf\"\n        handle = \"AT-M-2DB73\"\n        variant = \"strict: Needs most of the unique strings at once. Fewest false positives; may miss a changed build.\"\n        fp_risk = \"low (estimate)\"\n        coverage = \"matches 3 of 3 parsed samples, cluster has 3\"\n        file_type = \"Windows Installer (MSI)\"\n        installer = \"subject: FactAuth; author: FactAu; built_with: Windows Installer XML Toolset (3.14.0.8606)\"\n        hash1 = \"09e4d4036597d7ee92289645814424b01a0098270c0e39dd1f95f1c8675b8759\"\n        hash2 = \"2c1f70062b799d7ff682d896724cc5f71dbe8ed1a5e83162862df0ce5cabdff5\"\n        hash3 = \"700ea5fe60889281272c453cf14323b16016215653f51292d6d08cb52acd7912\"\n    strings:\n        $u1 = \"Software\\\\FactAu\\\\FactAuth\" ascii\n        $u2 = \"http/cookies.pyc\" ascii\n        $u3 = \"\\\"[PYREFOLDER]pythonw.exe\\\" \\\"[SCRIPTFOLDER]start.py\\\"\" ascii\n        $u4 = \"NOT Installed AND NOT REMOVE\" ascii\n        $u5 = \"lu|%SM!ESj\" ascii\n        $u6 = \"%ubIzLj\" ascii\n        $u7 = \"'MN2%U$MH*O\" ascii\n        $u8 = \"/X X(X$X,X\\\"X*X&X.X!X)X%X-X#X+X'X/\" ascii\n    condition:\n        uint32(0) == 0xE011CFD0 and filesize < 28040KB and (\n            5 of ($u*)\n        )\n}",
     "to_ids": true,
     "distribution": "5",
     "comment": "Shared YARA rule, with its test record",
     "disable_correlation": false,
-    "timestamp": "1797403718"
+    "timestamp": "1797478450"
    },
    {
     "uuid": "99e2774a-340b-5c46-9440-3b53a850d820",
@@ -89,7 +89,7 @@
     "distribution": "5",
     "comment": "The finished report",
     "disable_correlation": false,
-    "timestamp": "1797403718"
+    "timestamp": "1797478450"
    },
    {
     "uuid": "5b405d7e-e1cf-5e32-bff7-af5593487eb3",
@@ -100,10 +100,10 @@
     "distribution": "5",
     "comment": "Summary",
     "disable_correlation": false,
-    "timestamp": "1797403718"
+    "timestamp": "1797478450"
    }
   ],
-  "timestamp": "1797403718",
-  "publish_timestamp": "1797403718"
+  "timestamp": "1797478450",
+  "publish_timestamp": "1797478450"
  }
 }
