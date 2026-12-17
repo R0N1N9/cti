@@ -1,6 +1,6 @@
 {
  "type": "bundle",
- "id": "bundle--b82fcc29-996b-52a4-9350-1df67dff8753",
+ "id": "bundle--2ce9543d-1f30-589d-a521-c85f6e2993c9",
  "objects": [
   {
    "created": "2026-12-12T03:45:17.000Z",
@@ -19,7 +19,7 @@
      "phase_name": "execution"
     }
    ],
-   "modified": "2026-12-12T03:45:17.000Z",
+   "modified": "2026-12-17T17:07:45.000Z",
    "name": "T1204.002: Malicious File",
    "spec_version": "2.1",
    "type": "attack-pattern"
@@ -66,19 +66,20 @@
    "type": "grouping"
   },
   {
-   "confidence": 70,
+   "confidence": 85,
    "context": "suspicious-activity",
    "created": "2026-12-12T03:45:17.000Z",
    "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
-   "description": "3 malware samples linked because 3 of them are near-identical files. No tracked publication covers them and no family name is attached. Novelty 61/100 (UNREPORTED); confidence 70/100.",
+   "description": "4 malware samples linked because 4 of them are near-identical files. No tracked publication covers them and no family name is attached. Novelty 74/100 (UNREPORTED); confidence 85/100.",
    "id": "grouping--ca778b9a-faa1-5b23-bc89-5dcf51367cb5",
    "labels": [
     "admiralty:B1"
    ],
-   "modified": "2026-12-12T03:45:17.000Z",
-   "name": "AT-M-2DB73: Unattributed malware sample cluster of near-identical files (3 msi samples)",
+   "modified": "2026-12-17T17:07:45.000Z",
+   "name": "AT-M-2DB73: Unattributed malware sample cluster of near-identical files (4 msi samples)",
    "object_refs": [
     "attack-pattern--8aa4b054-07da-5068-aa6f-5e3a73ac3f80",
+    "indicator--70216595-43d7-51ea-8a5f-af1d83e73376",
     "indicator--38768ae8-0361-5487-9343-65b5b4eaf2e2",
     "indicator--da65f0fe-544f-5976-8672-6c10634c6591",
     "indicator--459bd9f5-e282-525b-91bc-4920570b6d4d"
@@ -97,10 +98,10 @@
    "type": "identity"
   },
   {
-   "confidence": 70,
+   "confidence": 85,
    "created": "2026-12-08T21:59:09.000Z",
    "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
-   "description": "Sources: abuse.ch. Feed payload SHA-256: 86a22d2f983d24e9ed77af9a31100643fdbe5442f9ded7b82a410e1209bc8244",
+   "description": "Sources: abuse.ch. Feed payload SHA-256: 9c218c2ed9e997d6a7607afd0a03601b8f2e130f94f4e7c9b40706adc16a9478",
    "id": "indicator--38768ae8-0361-5487-9343-65b5b4eaf2e2",
    "indicator_types": [
     "anomalous-activity"
@@ -115,10 +116,10 @@
    "valid_from": "2026-12-08T21:59:09Z"
   },
   {
-   "confidence": 70,
+   "confidence": 85,
    "created": "2026-12-08T10:39:06.000Z",
    "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
-   "description": "Sources: abuse.ch. Feed payload SHA-256: 86a22d2f983d24e9ed77af9a31100643fdbe5442f9ded7b82a410e1209bc8244",
+   "description": "Sources: abuse.ch. Feed payload SHA-256: 9c218c2ed9e997d6a7607afd0a03601b8f2e130f94f4e7c9b40706adc16a9478",
    "id": "indicator--459bd9f5-e282-525b-91bc-4920570b6d4d",
    "indicator_types": [
     "anomalous-activity"
@@ -133,10 +134,28 @@
    "valid_from": "2026-12-08T10:39:06Z"
   },
   {
-   "confidence": 70,
+   "confidence": 85,
+   "created": "2026-12-17T17:05:42.000Z",
+   "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
+   "description": "Sources: abuse.ch, tweetfeed. Feed payload SHA-256: 713d9fd34f9467cd818f8716aacbc0fdbc15198523414832ab3e284ed1c9799a",
+   "id": "indicator--70216595-43d7-51ea-8a5f-af1d83e73376",
+   "indicator_types": [
+    "anomalous-activity"
+   ],
+   "modified": "2026-12-17T17:07:45.000Z",
+   "name": "sha256: 7fc2aa089939d8c7a8574b53472bf04f003448d2a469cb3d33c6cd58711b8f39",
+   "pattern": "[file:hashes.'SHA-256' = '7fc2aa089939d8c7a8574b53472bf04f003448d2a469cb3d33c6cd58711b8f39']",
+   "pattern_type": "stix",
+   "pattern_version": "2.1",
+   "spec_version": "2.1",
+   "type": "indicator",
+   "valid_from": "2026-12-17T17:05:42Z"
+  },
+  {
+   "confidence": 85,
    "created": "2026-12-07T22:27:39.000Z",
    "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
-   "description": "Sources: abuse.ch. Feed payload SHA-256: 86a22d2f983d24e9ed77af9a31100643fdbe5442f9ded7b82a410e1209bc8244",
+   "description": "Sources: abuse.ch. Feed payload SHA-256: 9c218c2ed9e997d6a7607afd0a03601b8f2e130f94f4e7c9b40706adc16a9478",
    "id": "indicator--da65f0fe-544f-5976-8672-6c10634c6591",
    "indicator_types": [
     "anomalous-activity"

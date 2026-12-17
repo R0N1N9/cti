@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T16:58:40Z",
+  "generated_at": "2026-12-17T21:31:58Z",
   "bundle": "https://raw.githubusercontent.com/R0N1N9/cti/main/stix/all.stix.json",
   "reports": [
     {
@@ -30,18 +30,18 @@
     },
     {
       "id": "CTI-2026-0001",
-      "title": "Unattributed malware sample cluster of near-identical files (3 msi samples)",
+      "title": "Unattributed malware sample cluster of near-identical files (4 msi samples)",
       "type": "Malware",
       "confidence": "high",
       "status": "active",
       "published": "2026-12-13",
       "updated": "2026-12-17",
-      "summary": "3 malware samples linked because 3 of them are near-identical files. No tracked publication covers them and no family name is attached.",
+      "summary": "4 malware samples linked because 4 of them are near-identical files. No tracked publication covers them and no family name is attached.",
       "tags": [
         "malware"
       ],
       "tlp": "CLEAR",
-      "indicator_count": 3,
+      "indicator_count": 4,
       "url": "https://roninsec.org/cti/?r=CTI-2026-0001",
       "report": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.md",
       "files": {
@@ -56,21 +56,21 @@
         {
           "day": "2026-12-07",
           "title": "First seen",
-          "text": "First seen in public threat feeds (1 independent source)."
+          "text": "First seen in public threat feeds (2 independent sources)."
         },
         {
           "day": "2026-12-12",
           "title": "Linked into one case",
-          "text": "3 indicators were linked into one case through a shared property."
+          "text": "4 indicators were linked into one case through a shared property."
         },
         {
           "day": "2026-12-12",
           "title": "Checked against public reporting",
-          "text": "Compared with 1,248 tracked publications: no public reporting found."
+          "text": "Compared with 1,307 tracked publications: no public reporting found."
         }
       ],
       "evidence": [],
-      "tweet": "CTI-2026-0001: Unattributed malware sample cluster of near-identical files (3 msi samples)\n\nHigh confidence. 3 IOCs. No public reporting found. ATT&CK T1204.002.\nSTIX 2.1 + IOCs + YARA: https://roninsec.org/cti/?r=CTI-2026-0001\n#CTI #threatintel #malware #YARA",
+      "tweet": "CTI-2026-0001: Unattributed malware sample cluster of near-identical files (4 msi samples)\n\nHigh confidence. 4 IOCs. No public reporting found. ATT&CK T1204.002.\nSTIX 2.1 + IOCs + YARA: https://roninsec.org/cti/?r=CTI-2026-0001\n#CTI #threatintel #malware #YARA",
       "tier": "flash",
       "flash": ""
     }
