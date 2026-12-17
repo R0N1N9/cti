@@ -1,6 +1,6 @@
 {
   "bundle": "stix/all.stix.json",
-  "generated_at": "2026-12-17T03:34:10Z",
+  "generated_at": "2026-12-17T16:58:40Z",
   "reports": {
     "at-cve-cve-2026-2699": {
       "blog": true,
@@ -8,7 +8,7 @@
       "files": {
         "stix": "reports/2026/CTI-2026-0002-cve-2026-2699-ear-vulnerability-in.stix.json"
       },
-      "fingerprint": "02262565bf078502",
+      "fingerprint": "e6d62274e5884882",
       "handle": "CVE-2026-2699",
       "id": "CTI-2026-0002",
       "indicator_count": 0,
@@ -25,8 +25,8 @@
       "updated": "2026-12-17",
       "url": "https://roninsec.org/cti/?r=CTI-2026-0002",
       "written": {
-        "post": "049432d87043193ebaaef6c93ad22c0ec9da334db06f1c25e94747c3359fd1e2",
-        "report": "dfcaf98022989136751756ba24964635bda6cc92c44c3d0c99b3e7ecae63f675"
+        "post": "941eeea697be79dc4f66b7e20eb0a324c973dcc1b6104d94e560033c0f8075f1",
+        "report": "38af8cba55d3d9ca137d5c1709707b2904caca2cb67490166714a8f414905eb7"
       }
     },
     "at-mal-2db73e90cf": {
@@ -38,7 +38,7 @@
         "stix": "reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.stix.json",
         "yara": "reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.yar"
       },
-      "fingerprint": "904b1f1da52cf609",
+      "fingerprint": "6dfdcd1b8269bab1",
       "handle": "AT-M-2DB73",
       "id": "CTI-2026-0001",
       "indicator_count": 3,
@@ -64,7 +64,7 @@
         },
         {
           "day": "2026-12-12",
-          "text": "Compared with 1,187 tracked publications: no public reporting found.",
+          "text": "Compared with 1,248 tracked publications: no public reporting found.",
           "title": "Checked against public reporting"
         }
       ],
@@ -73,7 +73,7 @@
       "updated": "2026-12-17",
       "url": "https://roninsec.org/cti/?r=CTI-2026-0001",
       "written": {
-        "report": "a97cf5881b9337d308751ca330ea6daac4c4fb1aa39b0ca11cbb75c139b07234"
+        "report": "a8a6543a09045dd878bb7d469e4fe8dfef3f5eaf0310856094e9867b2957a871"
       }
     }
   },

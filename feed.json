@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T03:34:10Z",
+  "generated_at": "2026-12-17T16:58:40Z",
   "bundle": "https://raw.githubusercontent.com/R0N1N9/cti/main/stix/all.stix.json",
   "reports": [
     {
@@ -45,9 +45,9 @@
       "url": "https://roninsec.org/cti/?r=CTI-2026-0001",
       "report": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.md",
       "files": {
+        "stix": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.stix.json",
         "iocs_csv": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.iocs.csv",
         "iocs_json": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.iocs.json",
-        "stix": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.stix.json",
         "yara": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.yar"
       },
       "blog": false,
@@ -55,18 +55,18 @@
       "trail": [
         {
           "day": "2026-12-07",
-          "text": "First seen in public threat feeds (1 independent source).",
-          "title": "First seen"
+          "title": "First seen",
+          "text": "First seen in public threat feeds (1 independent source)."
         },
         {
           "day": "2026-12-12",
-          "text": "3 indicators were linked into one case through a shared property.",
-          "title": "Linked into one case"
+          "title": "Linked into one case",
+          "text": "3 indicators were linked into one case through a shared property."
         },
         {
           "day": "2026-12-12",
-          "text": "Compared with 1,187 tracked publications: no public reporting found.",
-          "title": "Checked against public reporting"
+          "title": "Checked against public reporting",
+          "text": "Compared with 1,248 tracked publications: no public reporting found."
         }
       ],
       "evidence": [],
