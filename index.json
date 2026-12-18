@@ -1,6 +1,6 @@
 {
   "bundle": "stix/all.stix.json",
-  "generated_at": "2026-12-18T07:16:58Z",
+  "generated_at": "2026-12-18T14:27:12Z",
   "reports": {
     "at-cve-cve-2026-2699": {
       "blog": true,
@@ -8,7 +8,7 @@
       "files": {
         "stix": "reports/2026/CTI-2026-0002-cve-2026-2699-ear-vulnerability-in.stix.json"
       },
-      "fingerprint": "f467e8b896a4c70c",
+      "fingerprint": "04838a7c10b084f4",
       "handle": "CVE-2026-2699",
       "id": "CTI-2026-0002",
       "indicator_count": 0,
@@ -25,8 +25,8 @@
       "updated": "2026-12-18",
       "url": "https://roninsec.org/cti/?r=CTI-2026-0002",
       "written": {
-        "post": "dfbd53729891aafee17564d0d09febba6f99156f4568711c6e684d26d785e1e2",
-        "report": "3a3923f785aec55269147f8de97332d6cafeeb78ff9765fd8618fb53c2024697"
+        "post": "4be999c14777de973377572794f85cb33bbaa06df0afe356538087cb9a591516",
+        "report": "2ff0338e7afb0db1a927289f6b3d8c04ce602940071955a3aa529a32ea8758f7"
       }
     },
     "at-mal-2db73e90cf": {
@@ -38,7 +38,7 @@
         "stix": "reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.stix.json",
         "yara": "reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.yar"
       },
-      "fingerprint": "8340b0183a22799b",
+      "fingerprint": "1652f85e7f46cf7c",
       "handle": "AT-M-2DB73",
       "id": "CTI-2026-0001",
       "indicator_count": 4,
@@ -64,7 +64,7 @@
         },
         {
           "day": "2026-12-12",
-          "text": "Compared with 1,356 tracked publications: no public reporting found.",
+          "text": "Compared with 1,399 tracked publications: no public reporting found.",
           "title": "Checked against public reporting"
         }
       ],
@@ -73,7 +73,7 @@
       "updated": "2026-12-18",
       "url": "https://roninsec.org/cti/?r=CTI-2026-0001",
       "written": {
-        "report": "dac218b5945ac2e3f020eae58045907c24d2fca1ac445cc08af63814a6c39b16"
+        "report": "9514171eddd83c778e7f03b017c47ad28301c260e91810742cd722cb7250cbe9"
       }
     }
   },

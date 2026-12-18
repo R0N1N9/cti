@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-18T07:16:58Z",
+  "generated_at": "2026-12-18T14:27:12Z",
   "bundle": "https://raw.githubusercontent.com/R0N1N9/cti/main/stix/all.stix.json",
   "reports": [
     {
@@ -66,7 +66,7 @@
         {
           "day": "2026-12-12",
           "title": "Checked against public reporting",
-          "text": "Compared with 1,356 tracked publications: no public reporting found."
+          "text": "Compared with 1,399 tracked publications: no public reporting found."
         }
       ],
       "evidence": [],
