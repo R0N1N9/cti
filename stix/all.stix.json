@@ -101,7 +101,7 @@
    "confidence": 85,
    "created": "2026-12-08T21:59:09.000Z",
    "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
-   "description": "Sources: abuse.ch. Feed payload SHA-256: 9c218c2ed9e997d6a7607afd0a03601b8f2e130f94f4e7c9b40706adc16a9478",
+   "description": "Sources: abuse.ch. Feed payload SHA-256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "id": "indicator--38768ae8-0361-5487-9343-65b5b4eaf2e2",
    "indicator_types": [
     "anomalous-activity"
@@ -119,7 +119,7 @@
    "confidence": 85,
    "created": "2026-12-08T10:39:06.000Z",
    "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
-   "description": "Sources: abuse.ch. Feed payload SHA-256: 9c218c2ed9e997d6a7607afd0a03601b8f2e130f94f4e7c9b40706adc16a9478",
+   "description": "Sources: abuse.ch. Feed payload SHA-256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "id": "indicator--459bd9f5-e282-525b-91bc-4920570b6d4d",
    "indicator_types": [
     "anomalous-activity"
@@ -137,7 +137,7 @@
    "confidence": 85,
    "created": "2026-12-17T17:05:42.000Z",
    "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
-   "description": "Sources: abuse.ch, tweetfeed. Feed payload SHA-256: 713d9fd34f9467cd818f8716aacbc0fdbc15198523414832ab3e284ed1c9799a",
+   "description": "Sources: abuse.ch, tweetfeed. Feed payload SHA-256: 68a952ae69dc03ecee3d78cf385aace4520f0ffb54df2e8d33e48b916f044462",
    "id": "indicator--70216595-43d7-51ea-8a5f-af1d83e73376",
    "indicator_types": [
     "anomalous-activity"
@@ -155,7 +155,7 @@
    "confidence": 85,
    "created": "2026-12-07T22:27:39.000Z",
    "created_by_ref": "identity--d65908ce-6c00-5552-8fa6-8ec1c00e2a83",
-   "description": "Sources: abuse.ch. Feed payload SHA-256: 9c218c2ed9e997d6a7607afd0a03601b8f2e130f94f4e7c9b40706adc16a9478",
+   "description": "Sources: abuse.ch. Feed payload SHA-256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "id": "indicator--da65f0fe-544f-5976-8672-6c10634c6591",
    "indicator_types": [
     "anomalous-activity"
