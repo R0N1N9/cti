@@ -45,9 +45,9 @@
       "url": "https://roninsec.org/cti/?r=CTI-2026-0001",
       "report": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.md",
       "files": {
-        "stix": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.stix.json",
         "iocs_csv": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.iocs.csv",
         "iocs_json": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.iocs.json",
+        "stix": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.stix.json",
         "yara": "https://raw.githubusercontent.com/R0N1N9/cti/main/reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.yar"
       },
       "blog": false,
@@ -55,18 +55,18 @@
       "trail": [
         {
           "day": "2026-12-07",
-          "title": "First seen",
-          "text": "First seen in public threat feeds (2 independent sources)."
+          "text": "First seen in public threat feeds (2 independent sources).",
+          "title": "First seen"
         },
         {
           "day": "2026-12-12",
-          "title": "Linked into one case",
-          "text": "4 indicators were linked into one case through a shared property."
+          "text": "4 indicators were linked into one case through a shared property.",
+          "title": "Linked into one case"
         },
         {
           "day": "2026-12-12",
-          "title": "Checked against public reporting",
-          "text": "Compared with 1,307 tracked publications: no public reporting found."
+          "text": "Compared with 1,307 tracked publications: no public reporting found.",
+          "title": "Checked against public reporting"
         }
       ],
       "evidence": [],
