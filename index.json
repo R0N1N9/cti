@@ -1,6 +1,6 @@
 {
   "bundle": "stix/all.stix.json",
-  "generated_at": "2026-12-18T19:19:03Z",
+  "generated_at": "2026-12-19T02:43:22Z",
   "reports": {
     "at-cve-cve-2026-2699": {
       "blog": true,
@@ -8,7 +8,7 @@
       "files": {
         "stix": "reports/2026/CTI-2026-0002-cve-2026-2699-ear-vulnerability-in.stix.json"
       },
-      "fingerprint": "3361dc8876154698",
+      "fingerprint": "90daba9f13bdd300",
       "handle": "CVE-2026-2699",
       "id": "CTI-2026-0002",
       "indicator_count": 0,
@@ -22,11 +22,11 @@
       "title": "CVE-2026-2699: EAR vulnerability in Progress ShareFile Storage Zones Controller (SZC)",
       "tweet": "CTI-2026-0002: CVE-2026-2699: EAR vulnerability in Progress ShareFile Storage Zones Controller (SZC)\n\nHigh confidence. No public reporting found. ATT&CK T1190.\nSTIX 2.1: https://roninsec.org/cti/?r=CTI-2026-0002\n#CTI #threatintel #vulnerability",
       "type": "Vulnerability exploitation",
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "url": "https://roninsec.org/cti/?r=CTI-2026-0002",
       "written": {
-        "post": "4a14c8b8ab9d5576c41005f44942fcaef58e002baa4759df8c276068761d0b3b",
-        "report": "b10d4247f0147a4f84e87c0e19fc04759aafe7428a416c4e1cad32bdf7c7035d"
+        "post": "d1f41413117c7110ddeea0d247efb145973e3de84dcec1790a8c5f7a0fb453f8",
+        "report": "b70eb361b2c985c12c8ee3fdc3c734a4bba03c2746d37421a1538a53b6e678f6"
       }
     },
     "at-mal-2db73e90cf": {
@@ -38,7 +38,7 @@
         "stix": "reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.stix.json",
         "yara": "reports/2026/CTI-2026-0001-unattributed-malware-sample-cluster-of.yar"
       },
-      "fingerprint": "b86012877484bdd4",
+      "fingerprint": "7cbe86c7a3c4ec35",
       "handle": "AT-M-2DB73",
       "id": "CTI-2026-0001",
       "indicator_count": 4,
@@ -64,16 +64,16 @@
         },
         {
           "day": "2026-12-12",
-          "text": "Compared with 1,423 tracked publications: no public reporting found.",
+          "text": "Compared with 1,439 tracked publications: no public reporting found.",
           "title": "Checked against public reporting"
         }
       ],
       "tweet": "CTI-2026-0001: Unattributed malware sample cluster of near-identical files (4 msi samples)\n\nHigh confidence. 4 IOCs. No public reporting found. ATT&CK T1204.002.\nSTIX 2.1 + IOCs + YARA: https://roninsec.org/cti/?r=CTI-2026-0001\n#CTI #threatintel #malware #YARA",
       "type": "Malware",
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "url": "https://roninsec.org/cti/?r=CTI-2026-0001",
       "written": {
-        "report": "9324f28361d273bed375dbfc42aed07fcd34626e89b92dd0e53145d3c0284063"
+        "report": "af46fca93eac660270bb22d7b425394812679f17c91496e52312bd1eafcd233d"
       }
     }
   },
